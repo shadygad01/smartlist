@@ -14,6 +14,7 @@ origin source, collection time, and validation status.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS companies (
     sector             TEXT,
     industry           TEXT,
     currency           TEXT DEFAULT 'EGP',
+    financial_currency TEXT,           -- currency the statements are filed in
     shares_outstanding REAL
 );
 
@@ -115,7 +117,45 @@ CREATE TABLE IF NOT EXISTS valuation_history (
     current_price       REAL,
     fair_value          REAL,
     discount_percentage REAL,
+    price_source        TEXT,          -- where current_price came from
+    price_date          TEXT,          -- the date that price belongs to
     UNIQUE(ticker, date)
+);
+
+CREATE TABLE IF NOT EXISTS currency_conversions (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticker             TEXT NOT NULL,
+    valuation_date     TEXT NOT NULL,
+    financial_currency TEXT,
+    trading_currency   TEXT,
+    fx_rate            REAL,
+    fx_source          TEXT,
+    fx_as_of           TEXT,
+    UNIQUE(ticker, valuation_date)
+);
+
+CREATE TABLE IF NOT EXISTS share_reconciliations (
+    id                 INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticker             TEXT NOT NULL,
+    valuation_date     TEXT NOT NULL,
+    statement_shares   REAL,
+    market_shares      REAL,
+    canonical_shares   REAL,
+    ratio              REAL,
+    action             TEXT,
+    UNIQUE(ticker, valuation_date)
+);
+
+CREATE TABLE IF NOT EXISTS valuation_gates (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticker         TEXT NOT NULL,
+    valuation_date TEXT NOT NULL,
+    fair_value     REAL,
+    price          REAL,
+    passed         INTEGER NOT NULL,
+    violations     TEXT,               -- JSON array
+    metrics        TEXT,               -- JSON object
+    UNIQUE(ticker, valuation_date)
 );
 
 CREATE TABLE IF NOT EXISTS data_sources (
@@ -181,7 +221,12 @@ CREATE TABLE IF NOT EXISTS data_quality_report (
 _MIGRATION_SQL = [
     # Add quarter column to financials if absent (migration for pre-V2 databases)
     "ALTER TABLE financials ADD COLUMN quarter TEXT",
-    # data_completeness, valuation_model_status, data_quality_report created by _SCHEMA
+    # Currency and price provenance columns (added 2026-12-06)
+    "ALTER TABLE companies ADD COLUMN financial_currency TEXT",
+    "ALTER TABLE valuation_history ADD COLUMN price_source TEXT",
+    "ALTER TABLE valuation_history ADD COLUMN price_date TEXT",
+    # data_completeness, valuation_model_status, data_quality_report,
+    # currency_conversions, share_reconciliations, valuation_gates created by _SCHEMA
 ]
 
 # Required tables for a fully-initialized IVE database
@@ -189,7 +234,8 @@ _REQUIRED_TABLES = {
     "companies", "financials", "forecasts", "valuation_assumptions",
     "valuation_models", "analyst_consensus", "valuation_history",
     "data_sources", "data_completeness", "valuation_model_status",
-    "data_quality_report",
+    "data_quality_report", "currency_conversions", "share_reconciliations",
+    "valuation_gates",
 }
 
 _schema_initialized = False  # module-level flag; avoids repeated PRAGMA calls
@@ -210,19 +256,22 @@ def init_db() -> None:
 
 def _apply_migrations(conn: sqlite3.Connection) -> None:
     """Apply schema migrations that cannot use CREATE IF NOT EXISTS."""
-    existing_cols = {
-        row[1]
-        for row in conn.execute("PRAGMA table_info(financials)")
-    }
     for sql in _MIGRATION_SQL:
-        # Only run ADD COLUMN if column not already present
-        if "ADD COLUMN" in sql:
+        if "ADD COLUMN" not in sql:
+            continue
+        # ALTER TABLE <table> ADD COLUMN <column> <type>
+        parts = sql.split()
+        try:
+            table = parts[parts.index("TABLE") + 1]
             col = sql.split("ADD COLUMN")[1].strip().split()[0]
-            if col not in existing_cols:
-                try:
-                    conn.execute(sql)
-                except Exception:
-                    pass
+        except (ValueError, IndexError):
+            continue
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if col not in existing:
+            try:
+                conn.execute(sql)
+            except Exception:
+                pass
 
 
 def _ensure_schema() -> None:
@@ -252,6 +301,9 @@ def verify_schema() -> dict:
     """
     if not _DB.exists():
         return {"db_exists": False, "schema_version": "absent", "missing_tables": list(_REQUIRED_TABLES), "ok": False}
+    # Bring an older database up to the current schema before reporting on it,
+    # so a read path never runs against a database the writer has outgrown.
+    _ensure_schema()
     try:
         conn = sqlite3.connect(str(_DB))
         try:
@@ -327,14 +379,16 @@ def get_valuation_card(ticker: str) -> dict | None:
 def save_company(conn: sqlite3.Connection, ticker: str, info: dict) -> None:
     conn.execute(
         """INSERT OR REPLACE INTO companies
-           (ticker, company_name, sector, industry, currency, shares_outstanding)
-           VALUES (?,?,?,?,?,?)""",
+           (ticker, company_name, sector, industry, currency, financial_currency,
+            shares_outstanding)
+           VALUES (?,?,?,?,?,?,?)""",
         (
             ticker,
             info.get("company_name"),
             info.get("sector"),
             info.get("industry"),
             info.get("currency", "EGP"),
+            info.get("financial_currency") or info.get("currency", "EGP"),
             info.get("shares_outstanding"),
         ),
     )
@@ -436,14 +490,92 @@ def delete_valuation_outputs(conn: sqlite3.Connection, ticker: str) -> None:
 
 
 def save_valuation_history(
-    conn: sqlite3.Connection, ticker: str, date: str, current_price: float, fair_value: float
+    conn: sqlite3.Connection,
+    ticker: str,
+    date: str,
+    current_price: float,
+    fair_value: float,
+    price_source: str = "",
+    price_date: str = "",
 ) -> None:
     discount = round((fair_value - current_price) / current_price * 100, 2) if current_price else None
     conn.execute(
         """INSERT OR REPLACE INTO valuation_history
-           (ticker, date, current_price, fair_value, discount_percentage)
-           VALUES (?,?,?,?,?)""",
-        (ticker, date, current_price, fair_value, discount),
+           (ticker, date, current_price, fair_value, discount_percentage,
+            price_source, price_date)
+           VALUES (?,?,?,?,?,?,?)""",
+        (ticker, date, current_price, fair_value, discount, price_source, price_date),
+    )
+
+
+def save_currency_conversion(
+    conn: sqlite3.Connection,
+    ticker: str,
+    date: str,
+    financial_currency: str,
+    trading_currency: str,
+    fx_rate: float | None,
+    fx_source: str,
+    fx_as_of: str,
+) -> None:
+    """Record the reporting-currency → trading-currency conversion applied."""
+    conn.execute(
+        """INSERT OR REPLACE INTO currency_conversions
+           (ticker, valuation_date, financial_currency, trading_currency,
+            fx_rate, fx_source, fx_as_of)
+           VALUES (?,?,?,?,?,?,?)""",
+        (ticker, date, financial_currency, trading_currency, fx_rate, fx_source, fx_as_of),
+    )
+
+
+def save_share_reconciliation(
+    conn: sqlite3.Connection,
+    ticker: str,
+    date: str,
+    record: dict,
+) -> None:
+    """Record which share count was chosen and how far the two sources diverged."""
+    conn.execute(
+        """INSERT OR REPLACE INTO share_reconciliations
+           (ticker, valuation_date, statement_shares, market_shares,
+            canonical_shares, ratio, action)
+           VALUES (?,?,?,?,?,?,?)""",
+        (
+            ticker,
+            date,
+            record.get("statement_shares"),
+            record.get("market_shares"),
+            record.get("canonical_shares"),
+            record.get("ratio"),
+            record.get("action"),
+        ),
+    )
+
+
+def save_gate_result(
+    conn: sqlite3.Connection,
+    ticker: str,
+    date: str,
+    fair_value: float | None,
+    price: float | None,
+    passed: bool,
+    violations: list[str],
+    metrics: dict,
+) -> None:
+    """Record the sanity-gate verdict for one ticker and date."""
+    conn.execute(
+        """INSERT OR REPLACE INTO valuation_gates
+           (ticker, valuation_date, fair_value, price, passed, violations, metrics)
+           VALUES (?,?,?,?,?,?,?)""",
+        (
+            ticker,
+            date,
+            fair_value,
+            price,
+            1 if passed else 0,
+            json.dumps(violations),
+            json.dumps(metrics),
+        ),
     )
 
 

@@ -39,6 +39,10 @@ from config.scanner_config import get_constitutional_universe, SECTORS
 from valuation import db as _db
 from valuation.data_collector import collect_all, build_data_source_records
 from valuation.official_interim import build_ttm_row, build_source_records
+from valuation.currency import currencies_differ, convert_rows, fetch_fx_rate
+from valuation.price_source import resolve_current_price
+from valuation.share_reconciliation import reconcile_shares
+from valuation.units import normalize_units
 from valuation.valuation_engine import run_valuation
 
 _DB_PATH = Path(__file__).parent.parent / "valuation.db"
@@ -47,18 +51,23 @@ _DB_PATH = Path(__file__).parent.parent / "valuation.db"
 # NOTE: 'wacc' stores CAPM cost of equity (Ke = rfr + beta*erp), NOT true WACC.
 # True WACC requires per-company D/E ratio and cost of debt which are not available.
 # Using Ke as discount rate is the conservative (all-equity) assumption.
-# At beta=1.0: Ke = 0.19 + 1.0×0.07 = 0.26.
+# At beta=1.0: Ke = 0.20 + 1.0×0.07 = 0.27.
 _EGX_DEFAULTS = {
-    # CBE overnight deposit rate confirmed by the 2026-07-09 MPC release.
+    # CBE overnight deposit rate: 20.00%, effective 1 Nov 2026 after the
+    # 29 Oct 2026 MPC raised policy rates by 100 bps.
+    # Source: https://www.cbe.org.eg/en/economic-research/statistics/overnight-deposit-and-lending-rate
     # It is the transparent local nominal risk-free proxy until an automated
     # sovereign yield-curve source is available.
-    "risk_free_rate":      0.1900,
+    "risk_free_rate":      0.2000,
     "equity_risk_premium": 0.0700,   # EGX equity risk premium 7%
     "beta":                1.0,      # market-neutral default; overridden per-ticker from yfinance
     "tax_rate":            0.2250,   # Egypt corporate tax 22.5%
     "terminal_growth":     0.0400,   # 4% long-run nominal terminal growth
-    "wacc":                0.2600,   # Ke default = rfr(19%) + beta(1.0)×erp(7%) = 26%
+    "wacc":                0.2700,   # Ke default = rfr(20%) + beta(1.0)×erp(7%) = 27%
 }
+
+# Previous seeded defaults, migrated forward for rows that still carry them.
+_PREVIOUS_DEFAULTS = {"risk_free_rate": 0.1900, "wacc": 0.2600}
 
 
 def init_database() -> None:
@@ -96,14 +105,36 @@ def _seed_assumptions() -> None:
                 for t in tickers
             ],
         )
+        # Move rows still carrying the previous seeded defaults onto the
+        # current ones. Per-ticker overrides are left untouched.
+        conn.execute(
+            """UPDATE valuation_assumptions
+               SET risk_free_rate=?, wacc=?, updated_at=?
+               WHERE risk_free_rate=? AND wacc=?""",
+            (
+                _EGX_DEFAULTS["risk_free_rate"],
+                _EGX_DEFAULTS["wacc"],
+                today,
+                _PREVIOUS_DEFAULTS["risk_free_rate"],
+                _PREVIOUS_DEFAULTS["wacc"],
+            ),
+        )
         conn.commit()
     finally:
         conn.close()
 
 
-def _store_collected(ticker: str, data: dict) -> None:
+def _store_collected(ticker: str, data: dict) -> dict:
     """
     Persist collected and validated data to valuation.db.
+
+    Three data-correctness passes run on the collected rows before anything is
+    written, because the models are only as good as the units they read:
+      1. unit normalisation   — one scale per statement per period
+      2. currency conversion  — reporting currency → trading currency
+      3. share reconciliation — one share count per company
+    Rows that cannot be corrected (no FX rate for a cross-currency filer) are
+    refused instead of stored mis-scaled.
 
     Writes:
       • companies        — company/market metadata
@@ -111,24 +142,98 @@ def _store_collected(ticker: str, data: dict) -> None:
       • analyst_consensus — validated analyst targets
       • valuation_assumptions — live beta from source, EGX defaults for rest
       • data_sources     — provenance record for every stored financial field
+      • currency_conversions, share_reconciliations — correction audit trail
     """
+    info = data["info"]
+    if not info.get("sector"):
+        info["sector"] = SECTORS.get(ticker, "")
+
+    fin_rows = data.get("financials", [])
+
+    # Official interim first, so its TTM row is corrected by the same passes.
+    official_ttm, filing = build_ttm_row(ticker, fin_rows)
+    ttm_row = official_ttm or data.get("ttm")
+
+    today = date.today().isoformat()
+    now = datetime.now(timezone.utc).isoformat()
+    records: dict = {"unit_fixes": [], "currency": {}, "shares": {}}
+
+    # ── Data-correctness passes (all rows together) ─────────────────────────
+    combined = list(fin_rows) + ([ttm_row] if ttm_row else [])
+    if combined:
+        market_shares = info.get("shares_outstanding")
+        price, _, _ = data.get("_resolved_price") or (None, "", "")
+        anchor = (
+            price * market_shares
+            if price and market_shares
+            else info.get("market_cap")
+        )
+
+        # Currency first: the market-cap anchor and the statements must be in
+        # the same currency before any unit comparison is meaningful.
+        fin_ccy = info.get("financial_currency")
+        trade_ccy = info.get("currency", "EGP")
+        if currencies_differ(fin_ccy, trade_ccy):
+            rate, fx_source, fx_as_of = fetch_fx_rate(fin_ccy, trade_ccy)
+            if not rate:
+                raise RuntimeError(
+                    f"{fin_ccy}->{trade_ccy} FX rate unavailable — refusing to store "
+                    "statements quoted in a different currency from the price"
+                )
+            combined = convert_rows(combined, rate)
+            records["currency"] = {
+                "financial_currency": fin_ccy,
+                "trading_currency":   trade_ccy,
+                "fx_rate":            rate,
+                "fx_source":          fx_source,
+                "fx_as_of":           fx_as_of,
+            }
+            print(
+                f"[Scheduler] {ticker}: FX — statements in {fin_ccy} converted to "
+                f"{trade_ccy} at {rate:.4f} ({fx_source}, {fx_as_of})"
+            )
+        else:
+            records["currency"] = {
+                "financial_currency": fin_ccy or trade_ccy,
+                "trading_currency":   trade_ccy,
+                "fx_rate":            1.0,
+                "fx_source":          "identity",
+                "fx_as_of":           today,
+            }
+
+        combined, unit_fixes = normalize_units(combined, anchor=anchor, ticker=ticker)
+        records["unit_fixes"] = unit_fixes
+        for fix in unit_fixes:
+            print(
+                f"[Scheduler] {ticker}: UNITS — {fix['scope']} {fix['period']} "
+                f"scaled by {fix['scale']:g} ({fix['reason']})"
+            )
+
+        combined, share_record = reconcile_shares(combined, market_shares, ticker=ticker)
+        records["shares"] = share_record
+        if share_record.get("action") not in (None, "counts_agree"):
+            print(
+                f"[Scheduler] {ticker}: SHARES — statement "
+                f"{share_record.get('statement_shares')} vs market "
+                f"{share_record.get('market_shares')}; using "
+                f"{share_record.get('canonical_shares')} "
+                f"({share_record.get('action')})"
+            )
+
+        split = len(fin_rows)
+        fin_rows = combined[:split]
+        ttm_row = combined[split] if ttm_row else None
+
     conn = sqlite3.connect(str(_DB_PATH))
     try:
         # ── Company info ─────────────────────────────────────────────────────
-        if not data["info"].get("sector"):
-            data["info"]["sector"] = SECTORS.get(ticker, "")
-        _db.save_company(conn, ticker, data["info"])
+        _db.save_company(conn, ticker, info)
 
         # ── Validated financials ─────────────────────────────────────────────
-        fin_rows = data.get("financials", [])
         if fin_rows:
             _db.save_financials(conn, ticker, fin_rows)
             print(f"[Scheduler] {ticker}: stored {len(fin_rows)} validated financial year(s)")
 
-        # Add the latest official interim result as a TTM row, after annual
-        # storage, so models consume the freshest comparable period.
-        official_ttm, filing = build_ttm_row(ticker, fin_rows)
-        ttm_row = official_ttm or data.get("ttm")
         if ttm_row is not None:
             _db.save_financials(conn, ticker, [ttm_row])
             print(f"[Scheduler] {ticker}: stored {ttm_row['quarter']} row")
@@ -145,7 +250,7 @@ def _store_collected(ticker: str, data: dict) -> None:
                 rec["source"],
                 rec["target_price"],
                 rec.get("recommendation", ""),
-                rec.get("date", date.today().isoformat()),
+                rec.get("date", today),
             )
 
         # Entry-price-derived seed targets are model outputs, not independent
@@ -157,7 +262,6 @@ def _store_collected(ticker: str, data: dict) -> None:
 
         # ── Economic assumptions (beta from live source) ─────────────────────
         live_beta  = data.get("beta")
-        now        = datetime.now(timezone.utc).isoformat()
         assumptions = dict(_EGX_DEFAULTS)
         assumptions["updated_at"] = now
         if live_beta is not None:
@@ -188,9 +292,27 @@ def _store_collected(ticker: str, data: dict) -> None:
             _db.save_many_data_sources(conn, ttm_records)
             print(f"[Scheduler] {ticker}: recorded {len(ttm_records)} TTM source fields")
 
+        # ── Correction audit trail ───────────────────────────────────────────
+        currency = records["currency"]
+        if currency:
+            _db.save_currency_conversion(
+                conn,
+                ticker,
+                today,
+                currency.get("financial_currency", ""),
+                currency.get("trading_currency", ""),
+                currency.get("fx_rate"),
+                currency.get("fx_source", ""),
+                currency.get("fx_as_of", ""),
+            )
+        if records["shares"]:
+            _db.save_share_reconciliation(conn, ticker, today, records["shares"])
+
         conn.commit()
     finally:
         conn.close()
+
+    return records
 
 
 def run_ticker(ticker: str) -> tuple[bool, dict]:
@@ -205,6 +327,7 @@ def run_ticker(ticker: str) -> tuple[bool, dict]:
         "validation_fails": 0,
         "sources":          set(),
         "model_successes":  {},
+        "price_source":     "",
     }
     try:
         # Phase 1–3: Collect, normalize, validate
@@ -224,12 +347,20 @@ def run_ticker(ticker: str) -> tuple[bool, dict]:
             if sm:
                 stats["sources"].add(sm.source_name)
 
-        # Phase 4: Store raw validated data
+        # Phase 4: Store raw validated data. The price is resolved first: the
+        # provider price for EGX symbols is often stale, and the market-cap
+        # anchor used by unit normalisation needs the authoritative price.
+        price, price_source, price_date = resolve_current_price(
+            ticker, data.get("current_price")
+        )
+        data["_resolved_price"] = (price, price_source, price_date)
+        stats["price_source"] = price_source
         _store_collected(ticker, data)
 
         # Phase 5–6: Run valuation models, store result
-        current_price = data.get("current_price")
-        result = run_valuation(ticker, current_price)
+        result = run_valuation(
+            ticker, price, price_source=price_source, price_date=price_date
+        )
 
         if result:
             fv = result.get("weighted_fair_value")
@@ -248,7 +379,10 @@ def run_ticker(ticker: str) -> tuple[bool, dict]:
                 conn.commit()
             finally:
                 conn.close()
-            print(f"[Scheduler] {ticker} — valuation incomplete (insufficient validated data)")
+            print(
+                f"[Scheduler] {ticker} — no publishable valuation "
+                "(insufficient validated data, or withheld by the sanity gates)"
+            )
             return False, stats
 
     except Exception as exc:

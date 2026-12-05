@@ -320,6 +320,11 @@ class YFinanceNormalizer:
             "sector":              info.get("sector", ""),
             "industry":            info.get("industry", ""),
             "currency":            info.get("currency", "EGP"),
+            # Statements are filed in the reporting currency, which can differ
+            # from the currency the shares trade in (ORAS files in USD, trades
+            # in EGP). Captured here so the scheduler can convert before the
+            # models see the numbers.
+            "financial_currency":  info.get("financialCurrency") or info.get("currency", "EGP"),
             "shares_outstanding":  _safe_float(info.get("sharesOutstanding")),
             "current_price":       _safe_float(
                 info.get("currentPrice") or info.get("regularMarketPrice")

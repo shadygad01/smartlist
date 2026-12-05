@@ -19,7 +19,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from valuation.financial_parser import parse_financials
+from valuation.financial_parser import latest, parse_financials
 from valuation.forecast_engine import build_forecasts
 from valuation.dcf_model import run_dcf
 from valuation.ddm_model import run_ddm
@@ -27,6 +27,7 @@ from valuation.residual_income import run_residual_income
 from valuation.epv_model import run_epv
 from valuation.multiples_model import run_ev_ebitda, run_pe, run_pb
 from valuation.completeness_engine import measure_completeness, check_model_eligibility
+from valuation.sanity_gates import evaluate_fair_value
 from valuation import db as _db
 
 _DB = Path(__file__).parent.parent / "valuation.db"
@@ -112,8 +113,17 @@ def _run_model(name: str, fn, *args) -> tuple[float | None, bool, str, float]:
         return None, False, str(exc)[:200], ms
 
 
-def run_valuation(ticker: str, current_price: float | None = None) -> dict | None:
+def run_valuation(
+    ticker: str,
+    current_price: float | None = None,
+    price_source: str = "",
+    price_date: str = "",
+) -> dict | None:
     """Run full valuation for one ticker. Returns result dict or None on failure.
+
+    A fair value that fails the economic sanity gates is not published: the
+    verdict and its metrics are recorded in valuation_gates and the function
+    returns None, which removes any previous output for the ticker.
 
     This function is the only public API of the engine.
     Never called during scanner execution.
@@ -229,11 +239,39 @@ def run_valuation(ticker: str, current_price: float | None = None) -> dict | Non
         results["base_case"]  = base
         results["bull_case"]  = bull
 
+        # ── Economic sanity gates ────────────────────────────────────────────────
+        # A number can be arithmetically valid and economically impossible. If
+        # it fails, withhold it: silence is correct, a mis-scaled value is not.
+        gate = evaluate_fair_value(
+            ticker,
+            fair_value,
+            current_price,
+            financials,
+            shares=latest(financials, "shares"),
+            sector=sector,
+        )
+        _db.save_gate_result(
+            conn, ticker, today, fair_value, current_price,
+            gate["ok"], gate["violations"], gate["metrics"],
+        )
+        if not gate["ok"]:
+            reason = "; ".join(gate["violations"])[:500]
+            _db.save_model_status(conn, ticker, today, "sanity_gate", 1, 0, reason, 0.0)
+            _flush_metadata(conn, ticker, today, completeness, model_statuses)
+            conn.commit()
+            print(
+                f"[ValuationEngine] {ticker}: fair value {fair_value:.2f} WITHHELD — {reason}"
+            )
+            return None
+
         # ── Persist ──────────────────────────────────────────────────────────────
         try:
             _db.save_valuation_model(conn, ticker, today, results)
             if current_price:
-                _db.save_valuation_history(conn, ticker, today, current_price, fair_value)
+                _db.save_valuation_history(
+                    conn, ticker, today, current_price, fair_value,
+                    price_source=price_source, price_date=price_date,
+                )
             _flush_metadata(conn, ticker, today, completeness, model_statuses)
             conn.commit()
             print(

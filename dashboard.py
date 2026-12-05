@@ -1598,8 +1598,7 @@ if __name__ == "__main__":
     write_presentation_snapshot_json(snap_check, build_hash=build_hash)
     uni = snap_check.universe_snapshot or []
     snap_check = snap_check  # already assigned above
-    near = [r["ticker"] for r in uni if (60-(r.get("candidate_r2") or 0))<=10
-            and not (r.get("current_price") and r.get("constitutional_entry_price") and r["current_price"] > r["constitutional_entry_price"])]
+    near = [e["ticker"] for e in (snap_check.approaching_entries or [])]
     bad = [t for t in ["COMI.CA","ORHD.CA","HELI.CA","EMFD.CA","JUFO.CA","PHDC.CA","ARCC.CA"] if t in near]
     print(f"[Dashboard V7] Near Entry tickers: {near}")
     print(f"[Dashboard V7] Removed tickers in Near Entry (MUST BE EMPTY): {bad}")

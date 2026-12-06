@@ -1,0 +1,92 @@
+name: SMTP Diagnostic (no send)
+
+# Read-only SMTP handshake test.
+# Proves whether Gmail accepts the runner connection and whether
+# EMAIL_USER / EMAIL_PASS still authenticate. It never calls sendmail,
+# so it cannot produce a duplicate email.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smtp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Handshake on 587 STARTTLS
+        continue-on-error: true
+        env:
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        run: |
+          python3 - <<'PY'
+          import os, smtplib, traceback
+          user = os.environ.get("EMAIL_USER", "")
+          pw = os.environ.get("EMAIL_PASS", "")
+          print(f"[diag] EMAIL_USER set: {bool(user)} | EMAIL_PASS set: {bool(pw)} | pass_len: {len(pw)}")
+          print("[diag] smtp.gmail.com:587 STARTTLS, debuglevel=1")
+          try:
+              srv = smtplib.SMTP("smtp.gmail.com", 587, timeout=30)
+              srv.set_debuglevel(1)
+              code, msg = srv.ehlo()
+              print(f"[diag] EHLO -> {code}")
+              code, msg = srv.starttls()
+              print(f"[diag] STARTTLS -> {code} {msg!r}")
+              srv.ehlo()
+              srv.login(user, pw)
+              print("[diag] LOGIN OK on 587")
+              srv.quit()
+          except Exception as e:
+              print(f"[diag] FAILED on 587: {type(e).__name__}: {e}")
+              traceback.print_exc()
+          PY
+
+      - name: Handshake on 465 SMTP_SSL
+        continue-on-error: true
+        env:
+          EMAIL_USER: ${{ secrets.EMAIL_USER }}
+          EMAIL_PASS: ${{ secrets.EMAIL_PASS }}
+        run: |
+          python3 - <<'PY'
+          import os, smtplib, traceback
+          user = os.environ.get("EMAIL_USER", "")
+          pw = os.environ.get("EMAIL_PASS", "")
+          print("[diag] smtp.gmail.com:465 SMTP_SSL, debuglevel=1")
+          try:
+              srv = smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=30)
+              srv.set_debuglevel(1)
+              code, msg = srv.ehlo()
+              print(f"[diag] EHLO -> {code}")
+              srv.login(user, pw)
+              print("[diag] LOGIN OK on 465")
+              srv.quit()
+          except Exception as e:
+              print(f"[diag] FAILED on 465: {type(e).__name__}: {e}")
+              traceback.print_exc()
+          PY
+
+      - name: DNS and TCP reachability
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import socket
+          try:
+              print("[diag] resolve smtp.gmail.com ->", socket.gethostbyname_ex("smtp.gmail.com"))
+          except Exception as e:
+              print("[diag] DNS FAILED:", type(e).__name__, e)
+          for port in (587, 465, 25):
+              s = socket.socket()
+              s.settimeout(15)
+              try:
+                  s.connect(("smtp.gmail.com", port))
+                  print(f"[diag] TCP {port}: connected")
+                  banner = s.recv(200)
+                  print(f"[diag] TCP {port} banner: {banner!r}")
+              except Exception as e:
+                  print(f"[diag] TCP {port}: {type(e).__name__}: {e}")
+              finally:
+                  s.close()
+          PY

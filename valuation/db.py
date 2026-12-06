@@ -97,6 +97,24 @@ CREATE TABLE IF NOT EXISTS valuation_models (
     bull_case           REAL,
     base_case           REAL,
     bear_case           REAL,
+    valuation_group     TEXT,
+    range_low           REAL,
+    range_high          REAL,
+    ke                  REAL,
+    wacc                REAL,
+    terminal_growth     REAL,
+    beta                REAL,
+    input_hash          TEXT,
+    UNIQUE(ticker, valuation_date)
+);
+
+CREATE TABLE IF NOT EXISTS valuation_inputs (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticker          TEXT NOT NULL,
+    valuation_date  TEXT NOT NULL,
+    input_hash      TEXT NOT NULL,
+    payload         TEXT NOT NULL,
+    created_at      TEXT DEFAULT CURRENT_TIMESTAMP,
     UNIQUE(ticker, valuation_date)
 );
 
@@ -225,6 +243,15 @@ _MIGRATION_SQL = [
     "ALTER TABLE companies ADD COLUMN financial_currency TEXT",
     "ALTER TABLE valuation_history ADD COLUMN price_source TEXT",
     "ALTER TABLE valuation_history ADD COLUMN price_date TEXT",
+    # Model-design columns (added 2026-12-06, branch fix/valuation-model-design)
+    "ALTER TABLE valuation_models ADD COLUMN valuation_group TEXT",
+    "ALTER TABLE valuation_models ADD COLUMN range_low REAL",
+    "ALTER TABLE valuation_models ADD COLUMN range_high REAL",
+    "ALTER TABLE valuation_models ADD COLUMN ke REAL",
+    "ALTER TABLE valuation_models ADD COLUMN wacc REAL",
+    "ALTER TABLE valuation_models ADD COLUMN terminal_growth REAL",
+    "ALTER TABLE valuation_models ADD COLUMN beta REAL",
+    "ALTER TABLE valuation_models ADD COLUMN input_hash TEXT",
     # data_completeness, valuation_model_status, data_quality_report,
     # currency_conversions, share_reconciliations, valuation_gates created by _SCHEMA
 ]
@@ -235,7 +262,7 @@ _REQUIRED_TABLES = {
     "valuation_models", "analyst_consensus", "valuation_history",
     "data_sources", "data_completeness", "valuation_model_status",
     "data_quality_report", "currency_conversions", "share_reconciliations",
-    "valuation_gates",
+    "valuation_gates", "valuation_inputs",
 }
 
 _schema_initialized = False  # module-level flag; avoids repeated PRAGMA calls
@@ -348,6 +375,30 @@ def get_valuation_card(ticker: str) -> dict | None:
                     vm.bull_case,
                     vm.base_case,
                     vm.bear_case,
+                    vm.valuation_group,
+                    vm.range_low,
+                    vm.range_high,
+                    vm.ke,
+                    vm.wacc,
+                    vm.terminal_growth,
+                    vm.beta,
+                    vm.input_hash,
+                    (SELECT ROUND((ac.target_price - vm.weighted_fair_value)
+                                  / vm.weighted_fair_value * 100, 1)
+                     FROM analyst_consensus ac
+                     WHERE ac.ticker = vm.ticker
+                       AND ac.source != 'ive_estimate'
+                     ORDER BY ac.date DESC LIMIT 1) AS analyst_gap_percent,
+                    (SELECT ac.source
+                     FROM analyst_consensus ac
+                     WHERE ac.ticker = vm.ticker
+                       AND ac.source != 'ive_estimate'
+                     ORDER BY ac.date DESC LIMIT 1) AS analyst_source,
+                    (SELECT ac.date
+                     FROM analyst_consensus ac
+                     WHERE ac.ticker = vm.ticker
+                       AND ac.source != 'ive_estimate'
+                     ORDER BY ac.date DESC LIMIT 1) AS analyst_date,
                     (SELECT ROUND(AVG(ac.target_price), 2)
                      FROM analyst_consensus ac
                      WHERE ac.ticker = vm.ticker
@@ -452,8 +503,10 @@ def save_valuation_model(conn: sqlite3.Connection, ticker: str, date: str, resul
     conn.execute(
         """INSERT OR REPLACE INTO valuation_models
            (ticker, valuation_date, dcf, ddm, residual_income, earnings_power,
-            ev_ebitda, pe, pb, weighted_fair_value, bull_case, base_case, bear_case)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            ev_ebitda, pe, pb, weighted_fair_value, bull_case, base_case, bear_case,
+            valuation_group, range_low, range_high, ke, wacc, terminal_growth,
+            beta, input_hash)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             ticker,
             date,
@@ -468,6 +521,14 @@ def save_valuation_model(conn: sqlite3.Connection, ticker: str, date: str, resul
             result.get("bull_case"),
             result.get("base_case"),
             result.get("bear_case"),
+            result.get("valuation_group"),
+            result.get("range_low"),
+            result.get("range_high"),
+            result.get("ke"),
+            result.get("wacc"),
+            result.get("terminal_growth"),
+            result.get("beta"),
+            result.get("input_hash"),
         ),
     )
 

@@ -19,6 +19,15 @@ _SMTP_HOST = "smtp.gmail.com"
 _SMTP_PORT = 587
 _ATTEMPTS  = 3
 
+# Last SMTP failure, so callers can report why the send failed without
+# re-parsing the delivery log. Cleared on every successful send.
+_LAST_ERROR: str | None = None
+
+
+def get_last_error() -> str:
+    """Return the last SMTP failure message, or '' when the last send worked."""
+    return _LAST_ERROR or ""
+
 
 def _env_bool(name: str, default: bool = False) -> bool:
     value = os.getenv(name)
@@ -108,12 +117,15 @@ def send(
             print(f"[email_sender] SMTP RCPT TO:<{_to}>")
             print(f"[email_sender] SMTP Message-ID: {msg.get('Message-ID', 'auto-generated')}")
 
+    global _LAST_ERROR
     try:
         with_retry(_do_send, attempts=_ATTEMPTS)
         record_success(rid, retry_count=attempt - 1)
+        _LAST_ERROR = None
         print(f"[email_sender] Sent → {_to} | {subject[:60]}")
         return True
     except Exception as e:
+        _LAST_ERROR = f"{type(e).__name__}: {e}"
         record_failure(rid, str(e), retry_count=attempt - 1)
         print(f"[email_sender] FAILED after {attempt} attempt(s): {e}")
         return False

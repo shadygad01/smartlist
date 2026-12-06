@@ -1463,6 +1463,34 @@ def send_email(html, subject_suffix=""):
     subject  = f"{EMAIL_HEADER_TITLE} · {date_str}{subject_suffix}"
     return _send_email_raw(subject=subject, html=html, to=EMAIL)
 
+
+class EmailDeliveryError(RuntimeError):
+    """Raised when the morning email could not be delivered over SMTP."""
+
+
+def email_failure_reason() -> str:
+    """Return the last SMTP error recorded by the sender, or a fallback string."""
+    try:
+        from notifications.email_sender import get_last_error
+        return get_last_error() or "unknown SMTP error"
+    except Exception:
+        return "unknown SMTP error"
+
+
+def alert_email_delivery_failure() -> None:
+    """Alert over Telegram so a dead email path is visible outside GitHub."""
+    msg = (
+        "⚠️ *EMAIL DELIVERY FAILED*\n"
+        "The morning brief was NOT emailed.\n"
+        f"Reason: `{email_failure_reason()}`\n"
+        "Telegram delivery still works. Check EMAIL_PASS and the run log."
+    )
+    try:
+        from notifications import telegram_sender
+        telegram_sender.send(msg, subject="EMAIL_FAILED:", parse_mode="Markdown")
+    except Exception as _e:
+        print(f"⚠️  [WARN] email-failure alert could not be sent: {_e}")
+
 # =========================================
 # TELEGRAM ALERTS
 # =========================================
@@ -2021,11 +2049,13 @@ def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=Non
     tx.complete(Phase.VALIDATE)
 
     # ── COMMIT ─────────────────────────────────────────────────────────────────
+    # Marked 'sending', not 'sent': the day only counts as delivered once the
+    # SMTP send actually returns True (see the delivery verdict below).
     if morning_mid:
         try:
             tx.step(
                 Phase.COMMIT, "record_morning_done",
-                record_morning_done, morning_mid, "sent",
+                record_morning_done, morning_mid, "sending",
                 build_hash=html_hash(html), snapshot_hash=snap_hash(snap),
             )
         except Exception:
@@ -2033,7 +2063,13 @@ def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=Non
     tx.complete(Phase.COMMIT)
 
     # ── NOTIFY (only reachable after PERSIST + VALIDATE + COMMIT) ──────────────
-    tx.step(Phase.NOTIFY, "send_email",    send_email,           html, subject_suffix=email_suffix)
+    email_ok = False
+    try:
+        email_ok = bool(tx.step(
+            Phase.NOTIFY, "send_email", send_email, html, subject_suffix=email_suffix,
+        ))
+    except Exception as _email_err:
+        print(f"⚠️  [WARN] send_email raised: {_email_err}")
     tx.step(Phase.NOTIFY, "send_telegram", send_telegram_alerts, results, snap=snap)
     if changes:
         try:
@@ -2043,6 +2079,23 @@ def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=Non
             print("    These events have been recorded in signal_event_log (notified=0).")
             print("    The retry mechanism in detect_signal_changes() will re-attempt on next scan.")
     tx.complete(Phase.NOTIFY)
+
+    # ── DELIVERY VERDICT ───────────────────────────────────────────────────────
+    # A green run must never hide a dead email path. When the SMTP send fails,
+    # the day is recorded as 'email_failed' (so is_morning_sent() lets a retry
+    # through) and the run is failed after PUBLISH instead of exiting 0.
+    if morning_mid:
+        try:
+            record_morning_done(
+                morning_mid,
+                "sent" if email_ok else "email_failed",
+                build_hash=html_hash(html), snapshot_hash=snap_hash(snap),
+            )
+        except Exception as _md_err:
+            print(f"⚠️  [WARN] morning_delivery status update failed: {_md_err}")
+    if not email_ok:
+        print(f"❌ EMAIL DELIVERY FAILED — {email_failure_reason()}")
+        alert_email_delivery_failure()
 
     # ── PUBLISH (best-effort research + learning) ──────────────────────────────
     for s in STOCKS:
@@ -2080,6 +2133,12 @@ def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=Non
         print(f"  [DiscountReversal] skipped: {_dre_err}")
 
     tx.complete(Phase.PUBLISH)
+
+    # Fail the run (non-zero exit) so a dead email path can never sit green.
+    if not email_ok:
+        raise EmailDeliveryError(
+            f"morning email not delivered: {email_failure_reason()}"
+        )
 
 
 def run_discount_scan(results: dict = None) -> list:

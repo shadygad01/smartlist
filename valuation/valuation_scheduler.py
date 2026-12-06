@@ -44,6 +44,7 @@ from valuation.price_source import resolve_current_price
 from valuation.share_reconciliation import reconcile_shares
 from valuation.units import normalize_units
 from valuation.valuation_engine import run_valuation
+from valuation.peer_multiples import compute_peer_multiples
 
 _DB_PATH = Path(__file__).parent.parent / "valuation.db"
 
@@ -315,6 +316,35 @@ def _store_collected(ticker: str, data: dict) -> dict:
     return records
 
 
+_PEER_MULTIPLES: dict | None = None
+
+
+def _build_peer_multiples() -> dict | None:
+    """Sector medians for this run, from the last stored authoritative prices.
+
+    Built once per run so every company in the same group is measured against
+    the same multiples; the prices themselves are refreshed per ticker by the
+    normal price resolution path.
+    """
+    conn = sqlite3.connect(str(_DB_PATH))
+    try:
+        prices = {}
+        for row in conn.execute(
+            """SELECT ticker, current_price FROM valuation_history
+               WHERE date = (SELECT MAX(date) FROM valuation_history v2
+                             WHERE v2.ticker = valuation_history.ticker)"""
+        ).fetchall():
+            row = dict(row)
+            if row["current_price"]:
+                prices[row["ticker"]] = row["current_price"]
+        return compute_peer_multiples(conn, prices, date.today().isoformat())
+    except Exception as exc:
+        print(f"[Scheduler] peer multiples unavailable: {exc}")
+        return None
+    finally:
+        conn.close()
+
+
 def run_ticker(ticker: str) -> tuple[bool, dict]:
     """
     Full pipeline for one ticker.
@@ -359,7 +389,8 @@ def run_ticker(ticker: str) -> tuple[bool, dict]:
 
         # Phase 5–6: Run valuation models, store result
         result = run_valuation(
-            ticker, price, price_source=price_source, price_date=price_date
+            ticker, price, price_source=price_source, price_date=price_date,
+            peer_multiples=_PEER_MULTIPLES,
         )
 
         if result:
@@ -484,6 +515,8 @@ def run_all(tickers: list[str] | None = None, delay_s: float = 2.0) -> dict:
     print(f"[Scheduler] Date:     {today}\n")
 
     init_database()
+    global _PEER_MULTIPLES
+    _PEER_MULTIPLES = _build_peer_multiples()
     summary: dict[str, str] = {}
     results: list[tuple[bool, dict]] = []
     t_start = time.perf_counter()

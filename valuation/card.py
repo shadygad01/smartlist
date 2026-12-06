@@ -28,6 +28,55 @@ def _fmt(v: float | None, decimals: int = 2) -> str:
     return f"{v:,.{decimals}f}"
 
 
+def _range_str(card: dict) -> str:
+    """The spread the models actually produced, not a scenario."""
+    low, high = card.get("range_low"), card.get("range_high")
+    if low is None or high is None:
+        low, high = card.get("bear_case"), card.get("bull_case")
+    if low is None or high is None:
+        return "—"
+    return f"{_fmt(low)} – {_fmt(high)} EGP"
+
+
+def _method_str(card: dict) -> str:
+    group = card.get("valuation_group")
+    if not group:
+        return "—"
+    from valuation.model_selection import group_label
+    return group_label(group)
+
+
+def _rate_str(card: dict) -> str:
+    ke = card.get("ke")
+    beta = card.get("beta")
+    g = card.get("terminal_growth")
+    if ke is None:
+        return "—"
+    parts = [f"Ke {ke:.1%}"]
+    if beta is not None:
+        parts.append(f"beta {beta:.2f}")
+    if g is not None:
+        parts.append(f"g {g:.1%}")
+    return " · ".join(parts)
+
+
+def _analyst_check_str(card: dict) -> str:
+    """A check row: what the street thinks, against our range. Not an input."""
+    target = card.get("analyst_consensus_price")
+    if not target:
+        return "no coverage"
+    gap = card.get("analyst_gap_percent")
+    source = card.get("analyst_source")
+    as_of = card.get("analyst_date")
+    tail = ", ".join(x for x in (source, as_of) if x)
+    out = f"{_fmt(target)} EGP"
+    if gap is not None:
+        out += f" ({gap:+.1f}% vs fair value)"
+    if tail:
+        out += f" — {tail}"
+    return out
+
+
 def render_email_card(ticker: str, current_price: float | None) -> str:
     """Return light-theme HTML valuation card for email, or '' if no data."""
     card = get_valuation_card(ticker)
@@ -59,10 +108,10 @@ def render_email_card(ticker: str, current_price: float | None) -> str:
         ("Current Price",             f"{_fmt(cp)} EGP"),
         ("Fair Value (IVE)",          f"{_fmt(fv)} EGP"),
         ("Upside / Downside",         f'{up_sign}{_fmt(upside, 1)}%' if upside is not None else "—"),
-        ("Bull Case",                 f"{_fmt(bull)} EGP"),
-        ("Base Case",                 f"{_fmt(base)} EGP"),
-        ("Bear Case",                 f"{_fmt(bear)} EGP"),
-        ("Analyst Consensus Target",  f"{_fmt(consensus)} EGP" if consensus else "—"),
+        ("Model Range",               _range_str(card)),
+        ("Method",                    _method_str(card)),
+        ("Cost of Capital",           _rate_str(card)),
+        ("Analyst Target (check only)", _analyst_check_str(card)),
         ("Last Financial Statement",  str(last_yr) if last_yr else "—"),
         ("Valuation Date",            val_date or "—"),
     ]
@@ -126,10 +175,9 @@ def render_dashboard_card(ticker: str, current_price: float | None) -> str:
     cells = [
         ("Fair Value",  f"{_fmt(fv)} EGP", "#50d8d0"),
         ("Upside",      upside_str,         up_color),
-        ("Bull Case",   f"{_fmt(bull)} EGP", "#4caf50"),
-        ("Base Case",   f"{_fmt(base)} EGP", "#50d8d0"),
-        ("Bear Case",   f"{_fmt(bear)} EGP", "#f0b840"),
-        ("Consensus",   f"{_fmt(consensus)} EGP" if consensus else "—", "#9c6fff"),
+        ("Range",       _range_str(card),   "#f0b840"),
+        ("Method",      _method_str(card),  "#8b8fa8"),
+        ("Analyst (check)", _analyst_check_str(card), "#9c6fff"),
     ]
 
     boxes = ""

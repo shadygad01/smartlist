@@ -131,7 +131,8 @@ jobs:
           fn = dispatch.get(job_type, orch.dispatch_from_env)
           result = fn()
           print(f"[ExternalDispatch] result={result}")
-          sys.exit(0)
+          # No forced zero exit: a raised failure (e.g. an undelivered morning
+          # email) must fail this job instead of reporting a green run.
           PYEOF
 
       - name: Rebuild presentation snapshot
@@ -209,5 +210,4 @@ jobs:
           password: ${{ secrets.INTERSERVER_FTP_PASSWORD }}
           local-dir: ./web_deploy/
           server-dir: ${{ secrets.INTERSERVER_FTP_DIR || './public_html/smartlist/' }}
-
 

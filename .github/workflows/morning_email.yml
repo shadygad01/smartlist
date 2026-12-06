@@ -97,7 +97,8 @@ jobs:
           from notifications.scan_orchestrator import ScanOrchestrator
           result = ScanOrchestrator().run_morning_report()
           print(f"[MorningEmail] result={result}")
-          sys.exit(0)
+          # No forced zero exit: a raised failure (e.g. an undelivered morning
+          # email) must fail this job instead of reporting a green run.
           PYEOF
 
       - name: Rebuild universe snapshot with today's prices

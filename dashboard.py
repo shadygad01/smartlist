@@ -1467,6 +1467,60 @@ def _s_operations_center() -> str:
 </div>"""
 
 
+# ── Institutional Valuation (every covered name) ─────────────────────────────
+def _s_valuation(snap) -> str:
+    """Return the HTML valuation section: one card per universe name that has a valuation.
+
+    The valuation card used to be rendered only inside a signal card, so any name
+    without an active signal — which is most of the portfolio most of the time —
+    showed no fair value at all. This section renders the same card for every
+    covered name, including its model range.
+    """
+    rows = snap.universe_snapshot or []
+    if not rows:
+        return ""
+
+    cards, missing = [], []
+    for r in sorted(rows, key=lambda x: x.get("ticker", "")):
+        tk = r.get("ticker")
+        if not tk:
+            continue
+        html = _ive_dash_card(tk, r.get("current_price"))
+        if html:
+            cards.append(
+                f'<div style="border:1px solid {BOR};border-radius:8px;padding:10px;">'
+                f'<div style="font-size:13px;font-weight:700;color:{B};margin-bottom:2px;">'
+                f'{tk.replace(".CA", "")}</div>{html}</div>'
+            )
+        else:
+            missing.append(tk.replace(".CA", ""))
+
+    if not cards:
+        return ""
+
+    missing_html = (
+        f'<div style="font-size:11px;color:{DIM};margin-top:12px;">'
+        f'No valuation yet (fewer than three usable models, or a failed gate): '
+        f'{", ".join(missing)}</div>'
+    ) if missing else ""
+
+    return f"""
+<div class="card">
+  <details open>
+    <summary>
+      <div class="section-title" style="margin-bottom:0;cursor:pointer;display:flex;align-items:center;justify-content:space-between;">
+        <span>&#127974; Institutional Valuation ({len(cards)} / {len(rows)})</span>
+        <span style="font-size:11px;color:{DIM};">&#9660; collapse</span>
+      </div>
+    </summary>
+    <div style="margin-top:14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:14px;">
+      {''.join(cards)}
+    </div>
+    {missing_html}
+  </details>
+</div>"""
+
+
 # ── Section mutual-exclusivity assertion ─────────────────────────────────────
 def _assert_sections(snap) -> None:
     """Assert that near-entry and future-opportunities ticker sets are mutually exclusive."""
@@ -1518,6 +1572,7 @@ def build_dashboard(build_hash: str = "", snap: "PresentationSnapshot | None" = 
         _s_near_entry(snap, buy_tickers, _mpi_snaps) +
         _s_future_opportunities(snap, buy_tickers) +
         _s_universe_status(snap) +
+        _s_valuation(snap) +
         _s_market_map(snap, dna) +
         _s_stock_dna(snap, dna) +
         _s_timeline(snap) +

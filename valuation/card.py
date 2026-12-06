@@ -8,9 +8,15 @@ Two rendering modes:
 Both call get_valuation_card() exactly once per ticker — one DB read.
 Return empty string when no valuation data is available (graceful degradation).
 
-Card content (spec-mandated):
-  Current Price | Fair Value | Upside % | Bull Case | Base Case | Bear Case
-  Analyst Consensus | Last Financial Statement Date | Valuation Date
+Card content (current contract):
+  Dashboard: Fair Value | Upside | Range | Method | Analyst check
+  Email:     Current Price | Fair Value (IVE) | Upside / Downside | Model Range
+             Method | Cost of Capital | Analyst Target (check only)
+             Last Financial Statement | Valuation Date
+
+The Bull Case / Base Case / Bear Case columns were removed when the engine moved
+to a single cost of capital with a model range; the range is the spread the
+models actually produced.
 """
 from __future__ import annotations
 from valuation.db import get_valuation_card

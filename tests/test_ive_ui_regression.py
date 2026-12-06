@@ -58,16 +58,18 @@ _default_chromium = (
 )
 CHROMIUM_PATH = os.environ.get("PLAYWRIGHT_CHROMIUM_PATH", _default_chromium)
 
-# Fields that must be visible in the dark-theme dashboard card
+# Fields that must be visible in the dark-theme dashboard card.
+# Bull Case / Base Case / Bear Case were replaced by the model Range when the
+# valuation engine moved to one cost of capital and ranges instead of scenarios.
 DASHBOARD_FIELDS = [
-    "Fair Value", "Upside", "Bull Case", "Base Case", "Bear Case", "Consensus",
+    "Fair Value", "Upside", "Range", "Method", "Analyst (check)",
 ]
 
 # Fields that must be visible in the light-theme email card
 EMAIL_FIELDS = [
-    "Current Price", "Fair Value (IVE)", "Upside / Downside",
-    "Bull Case", "Base Case", "Bear Case",
-    "Analyst Consensus Target", "Last Financial Statement", "Valuation Date",
+    "Current Price", "Fair Value (IVE)", "Upside / Downside", "Model Range",
+    "Method", "Cost of Capital", "Analyst Target (check only)",
+    "Last Financial Statement", "Valuation Date",
 ]
 
 TICKER_A = "COMI.CA"   # BUY signal test ticker

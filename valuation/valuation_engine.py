@@ -28,9 +28,48 @@ from valuation.epv_model import run_epv
 from valuation.multiples_model import run_ev_ebitda, run_pe, run_pb
 from valuation.completeness_engine import measure_completeness, check_model_eligibility
 from valuation.sanity_gates import evaluate_fair_value
+from valuation.cost_of_capital import build_cost_of_capital, load_price_panel
+from valuation.model_selection import blend, models_for, valuation_group
+from valuation.peer_multiples import compute_peer_multiples, multiples_for
+from valuation.inputs import build_snapshot, save_snapshot
 from valuation import db as _db
 
 _DB = Path(__file__).parent.parent / "valuation.db"
+_PRICE_PANEL_PATH = Path(__file__).parent.parent / "egypt_stocks_5yr_data_updated.csv"
+_PANEL: dict | None = None
+
+
+def _default_price_panel() -> dict:
+    """Price history used for beta estimation, loaded once per process."""
+    global _PANEL
+    if _PANEL is None:
+        _PANEL = load_price_panel(_PRICE_PANEL_PATH)
+    return _PANEL
+
+
+def _group_members(conn: sqlite3.Connection, group: str) -> list[str]:
+    """Every ticker in the same valuation group, for the beta fallback."""
+    out = []
+    for row in conn.execute("SELECT ticker, sector FROM companies").fetchall():
+        row = dict(row)
+        if valuation_group(row.get("sector")) == group:
+            out.append(row["ticker"])
+    return out
+
+
+def _peer_multiples_from_db(conn: sqlite3.Connection, group: str, price: float | None) -> dict:
+    """Peer medians from the universe, using the latest price on record per name."""
+    prices: dict[str, float] = {}
+    for row in conn.execute(
+        """SELECT ticker, current_price FROM valuation_history
+           WHERE date = (SELECT MAX(date) FROM valuation_history v2
+                         WHERE v2.ticker = valuation_history.ticker)"""
+    ).fetchall():
+        row = dict(row)
+        if row["current_price"]:
+            prices[row["ticker"]] = row["current_price"]
+    peer = compute_peer_multiples(conn, prices, date.today().isoformat())
+    return multiples_for(peer, group)
 
 # Model weights (rebalanced automatically on missing models)
 _WEIGHTS = {
@@ -118,6 +157,8 @@ def run_valuation(
     current_price: float | None = None,
     price_source: str = "",
     price_date: str = "",
+    peer_multiples: dict | None = None,
+    price_panel: dict | None = None,
 ) -> dict | None:
     """Run full valuation for one ticker. Returns result dict or None on failure.
 
@@ -181,17 +222,55 @@ def run_valuation(
             f"available={len(completeness['_available_set'])}/{len(completeness['_available_set']) + len(completeness['_missing_set'])}"
         )
 
-        # ── Per-model eligibility + execution ────────────────────────────────────
-        forecasts = build_forecasts(financials, assumptions.get("terminal_growth", 0.04))
+        # ── One cost of capital, one taxonomy, one set of peer multiples ─────────
+        # Every model for this company now discounts at the same rates and reads
+        # the same multiples, and only the models that fit the business run at
+        # all.  See valuation.cost_of_capital and valuation.model_selection.
+        group = valuation_group(sector)
+        panel = price_panel if price_panel is not None else _default_price_panel()
+        coc = build_cost_of_capital(
+            ticker,
+            assumptions,
+            group,
+            financials=financials,
+            panel=panel,
+            group_members=_group_members(conn, group),
+        )
+        rates = coc.as_dict()
+        assumptions = dict(assumptions)
+        assumptions.update({
+            "risk_free_rate":      rates["risk_free_rate"],
+            "equity_risk_premium": rates["equity_risk_premium"],
+            "beta":                rates["beta"],
+            "ke":                  rates["ke"],
+            "wacc":                rates["wacc"],
+            "terminal_growth":     rates["terminal_growth"],
+        })
+        print(
+            f"[ValuationEngine] {ticker}: group={group} ke={coc.ke:.2%} "
+            f"g={coc.terminal_growth:.2%} beta={coc.beta:.2f}"
+        )
 
-        _MODEL_FNS = {
+        multiples = multiples_for(peer_multiples, group)
+        if not multiples:
+            multiples = _peer_multiples_from_db(conn, group, current_price)
+
+        # ── Per-model eligibility + execution ────────────────────────────────────
+        forecasts = build_forecasts(financials, assumptions["terminal_growth"])
+
+        _ALL_MODEL_FNS = {
             "dcf":             (run_dcf,          financials, forecasts, assumptions, current_price),
             "ddm":             (run_ddm,          financials, forecasts, assumptions),
             "residual_income": (run_residual_income, financials, forecasts, assumptions),
             "earnings_power":  (run_epv,          financials, assumptions),
-            "ev_ebitda":       (run_ev_ebitda,    financials, assumptions, sector),
-            "pe":              (run_pe,           financials, assumptions, sector),
-            "pb":              (run_pb,           financials, assumptions, sector),
+            "ev_ebitda":       (run_ev_ebitda,    financials, assumptions, group, multiples),
+            "pe":              (run_pe,           financials, assumptions, group, multiples),
+            "pb":              (run_pb,           financials, assumptions, group, multiples),
+        }
+        _MODEL_FNS = {
+            name: _ALL_MODEL_FNS[name]
+            for name in models_for(group)
+            if name in _ALL_MODEL_FNS
         }
 
         results: dict[str, float | None] = {}
@@ -224,20 +303,32 @@ def run_valuation(
             status_str = f"OK={value:.2f}" if success and value else "FAIL"
             print(f"[ValuationEngine] {ticker}/{name}: {status_str} ({ms}ms)")
 
-        # ── Fair value + scenarios ───────────────────────────────────────────────
-        fair_value = _weighted_fair_value(results)
-        if fair_value is None:
-            # Save completeness and model statuses even when valuation fails
+        # ── Fair value and the range the models actually produced ────────────────
+        blended = blend(group, results)
+        fair_value = blended["value"]
+        if fair_value is None or blended["single_model"]:
+            # One model is a number, not a valuation: withhold rather than
+            # publish a single method's opinion as a fair value.
             _flush_metadata(conn, ticker, today, completeness, model_statuses)
             conn.commit()
-            print(f"[ValuationEngine] Insufficient models for {ticker}")
+            reason = "no usable model" if fair_value is None else "only one model applies"
+            print(f"[ValuationEngine] {ticker}: withheld — {reason}")
             return None
 
-        bear, base, bull = _scenarios(fair_value, results)
+        low, high = blended["low"], blended["high"]
         results["weighted_fair_value"] = fair_value
-        results["bear_case"] = bear
-        results["base_case"]  = base
-        results["bull_case"]  = bull
+        results["range_low"]  = low
+        results["range_high"] = high
+        results["valuation_group"] = group
+        results["ke"] = round(coc.ke, 6)
+        results["wacc"] = round(coc.wacc, 6)
+        results["terminal_growth"] = round(coc.terminal_growth, 6)
+        results["beta"] = round(coc.beta, 4)
+        # Deprecated aliases kept for the existing card and dashboard readers:
+        # high/low of the real spread, not a scenario.
+        results["bull_case"] = high
+        results["base_case"] = fair_value
+        results["bear_case"] = low
 
         # ── Economic sanity gates ────────────────────────────────────────────────
         # A number can be arithmetically valid and economically impossible. If
@@ -264,6 +355,13 @@ def run_valuation(
             )
             return None
 
+        # ── Input versioning ─────────────────────────────────────────────────────
+        snapshot = build_snapshot(
+            ticker, today, financials, assumptions, rates, group,
+            current_price, price_source, price_date, multiples,
+        )
+        results["input_hash"] = save_snapshot(conn, snapshot)
+
         # ── Persist ──────────────────────────────────────────────────────────────
         try:
             _db.save_valuation_model(conn, ticker, today, results)
@@ -276,7 +374,7 @@ def run_valuation(
             conn.commit()
             print(
                 f"[ValuationEngine] {ticker}: fair={fair_value:.2f} "
-                f"bear={bear:.2f} bull={bull:.2f}"
+                f"range={low:.2f}..{high:.2f} models={blended['used']}"
             )
         except Exception as e:
             print(f"[ValuationEngine] Save failed for {ticker}: {e}")

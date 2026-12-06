@@ -146,7 +146,8 @@ jobs:
         continue-on-error: true
 
       - name: Rebuild dashboard
-        run: python3 dashboard.py || true
+        id: dashboard
+        run: python3 dashboard.py
         continue-on-error: true
 
       - name: Consistency assertions
@@ -211,3 +212,14 @@ jobs:
           local-dir: ./web_deploy/
           server-dir: ${{ secrets.INTERSERVER_FTP_DIR || './public_html/smartlist/' }}
 
+
+      # A broken dashboard must not disappear behind continue-on-error: the
+      # pipeline keeps going (state is still persisted and deployed), but the
+      # run ends red so the failure is visible.
+      - name: Fail the run if the dashboard rebuild failed
+        if: always()
+        run: |
+          if [ "${{ steps.dashboard.outcome }}" != "success" ]; then
+            echo "::error::Rebuild dashboard failed - see the 'Rebuild dashboard' step log"
+            exit 1
+          fi

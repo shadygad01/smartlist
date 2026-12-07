@@ -257,20 +257,31 @@ jobs:
               with urllib.request.urlopen(req, timeout=25) as r:
                   return json.loads(r.read() or b'{}')
 
-          def age_hours(workflow_file):
+          def last_run_time(workflow_file):
               runs = api(f'/actions/workflows/{workflow_file}/runs?per_page=1').get('workflow_runs') or []
               if not runs:
                   return None
-              seen = datetime.datetime.strptime(runs[0]['created_at'], '%Y-%m-%dT%H:%M:%SZ')
-              return (datetime.datetime.utcnow() - seen).total_seconds() / 3600
+              return datetime.datetime.strptime(runs[0]['created_at'], '%Y-%m-%dT%H:%M:%SZ')
 
-          # (workflow file, hours that must pass before it is due again)
-          jobs = [('valuation_refresh.yml', 24 * 6), ('dashboard_refresh.yml', 20)]
-          for workflow_file, max_age in jobs:
-              age = age_hours(workflow_file)
-              if age is not None and age < max_age:
-                  print(f'[Dispatch] {workflow_file}: last run {age:.1f}h ago, not due')
+          def last_sunday_0505_utc():
+              now = datetime.datetime.utcnow()
+              days = (now.weekday() + 1) % 7      # Sunday -> 0, Monday -> 1 ...
+              slot = (now - datetime.timedelta(days=days)).replace(hour=5, minute=5, second=0, microsecond=0)
+              if slot > now:
+                  slot -= datetime.timedelta(days=7)
+              return slot
+
+          def due_cutoff(workflow_file):
+              if workflow_file == 'valuation_refresh.yml':
+                  return last_sunday_0505_utc()            # weekly, Sunday 05:05 UTC
+              return datetime.datetime.utcnow() - datetime.timedelta(hours=20)   # daily bundle rebuild
+
+          for workflow_file in ('valuation_refresh.yml', 'dashboard_refresh.yml'):
+              last = last_run_time(workflow_file)
+              cutoff = due_cutoff(workflow_file)
+              if last is not None and last >= cutoff:
+                  print(f'[Dispatch] {workflow_file}: last run {last}Z, not due (cutoff {cutoff}Z)')
                   continue
               api(f'/actions/workflows/{workflow_file}/dispatches', 'POST', {'ref': 'main'})
-              print(f'[Dispatch] {workflow_file}: dispatched')
+              print(f'[Dispatch] {workflow_file}: dispatched (last run {last}Z)')
           PYEOF

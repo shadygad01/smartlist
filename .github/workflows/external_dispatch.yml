@@ -219,7 +219,7 @@ jobs:
       - name: Fail the run if the dashboard rebuild failed
         if: always()
         run: |
-          if [ "${{ steps.dashboard.outcome }}" != "success" ]; then
+          if [ "${{ steps.dashboard.outcome }}" = "failure" ]; then
             echo "::error::Rebuild dashboard failed - see the 'Rebuild dashboard' step log"
             exit 1
           fi

@@ -46,6 +46,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write   # needed to dispatch the due workflows below
 
 jobs:
 
@@ -223,3 +224,53 @@ jobs:
             echo "::error::Rebuild dashboard failed - see the 'Rebuild dashboard' step log"
             exit 1
           fi
+
+      # GitHub's cron stopped delivering for this repo on 2026-12-04 and has not
+      # recovered, so the daily and weekly jobs that used to run on schedule: are
+      # driven from here instead. Every HA run asks GitHub when each job last ran
+      # and dispatches it only when it is due, so nothing repeats and no extra
+      # state file is needed. Neither job sends alerts: valuation only writes
+      # valuation.db, the dashboard build only rebuilds and deploys.
+      - name: Dispatch due scheduled workflows
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python - <<'PYEOF'
+          import datetime, json, os, urllib.request
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          token = os.environ['GH_TOKEN']
+
+          def api(path, method='GET', payload=None):
+              req = urllib.request.Request(
+                  f'https://api.github.com/repos/{repo}{path}',
+                  method=method,
+                  headers={'Authorization': f'Bearer {token}',
+                           'Accept': 'application/vnd.github+json',
+                           'User-Agent': 'ha-dispatch'},
+              )
+              if payload is not None:
+                  req.data = json.dumps(payload).encode()
+                  req.add_header('Content-Type', 'application/json')
+              with urllib.request.urlopen(req, timeout=25) as r:
+                  return json.loads(r.read() or b'{}')
+
+          def age_hours(workflow_file):
+              runs = api(f'/actions/workflows/{workflow_file}/runs?per_page=1').get('workflow_runs') or []
+              if not runs:
+                  return None
+              seen = datetime.datetime.strptime(runs[0]['created_at'], '%Y-%m-%dT%H:%M:%SZ')
+              return (datetime.datetime.utcnow() - seen).total_seconds() / 3600
+
+          # (workflow file, hours that must pass before it is due again)
+          jobs = [('valuation_refresh.yml', 24 * 6), ('dashboard_refresh.yml', 20)]
+          for workflow_file, max_age in jobs:
+              age = age_hours(workflow_file)
+              if age is not None and age < max_age:
+                  print(f'[Dispatch] {workflow_file}: last run {age:.1f}h ago, not due')
+                  continue
+              api(f'/actions/workflows/{workflow_file}/dispatches', 'POST', {'ref': 'main'})
+              print(f'[Dispatch] {workflow_file}: dispatched')
+          PYEOF

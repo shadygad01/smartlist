@@ -24,10 +24,11 @@ name: 📧 Morning Email + Dashboard Deploy
 # which fired at the same time as external_dispatch.yml and caused duplicates).
 
 on:
-  schedule:
-    # 07:35 Cairo (UTC+3 per ZoneInfo Africa/Cairo) = 04:35 UTC, Sun–Thu
-    - cron: '35 4 * * 0-4'
-
+  # No schedule here. The HA morning_report job (external_dispatch.yml, 05:02Z
+  # daily) is the single sender. GitHub's scheduler is delivering runs hours
+  # late (the 04:35Z slot fired at 16:04Z on 2026-12-07), and once email
+  # delivery works again a late fire would send the morning brief in the
+  # afternoon. The workflow stays manually dispatchable.
   workflow_dispatch:
     inputs:
       force:

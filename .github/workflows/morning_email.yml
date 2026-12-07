@@ -17,11 +17,9 @@ name: 📧 Morning Email + Dashboard Deploy
 #   5. Build dashboard — ONE snapshot, ONE html, ONE deploy
 #   6. Deploy to GH Pages
 #
-# GitHub schedule only — external HA triggers (Google Apps Script, cron-job.org)
-# route exclusively through external_dispatch.yml to avoid two separate runners
-# racing to send the same morning email/Telegram brief (this workflow used to
-# also listen for morning_report/morning_dispatch repository_dispatch events,
-# which fired at the same time as external_dispatch.yml and caused duplicates).
+# Triggered by the HA morning_report job (external_dispatch.yml, 05:02Z daily)
+# plus manual dispatch. No schedule of its own: GitHub's scheduler delivers runs
+# hours late, and a late fire would send the morning brief in the afternoon.
 
 on:
   # No schedule here. The HA morning_report job (external_dispatch.yml, 05:02Z

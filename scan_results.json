@@ -1,4 +1,107 @@
 {
+  "TMGH.CA": {
+    "ok": true,
+    "price": 89.74,
+    "last_dt": "2026-12-07",
+    "is_fresh": true,
+    "price_src": "yfinance + TradingView patch",
+    "target": 100.51,
+    "eq": 88.7,
+    "buy_hi": 80.16,
+    "sell_lo": 97.24,
+    "avwap": 83.17,
+    "avwap_l": 80.15,
+    "score": 0,
+    "raw_score": 0,
+    "ctx_label": "",
+    "signal": "Skip",
+    "tc": "#721c24",
+    "tbg": "#f8d7da",
+    "tbr": "#f5c6cb",
+    "r1": 0,
+    "entry_zones": null,
+    "pattern": {
+      "ok": false,
+      "reason": "removed",
+      "label": ""
+    },
+    "rows": [
+      [
+        "Price Position",
+        0,
+        7.0,
+        "Premium Zone @ 89.7 — 4.3% above EQ — SMC setup inactive"
+      ],
+      [
+        "Liquidity Context",
+        0,
+        13.87,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Demand Zone (SV+VP)",
+        0,
+        26.72,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Order Block Quality",
+        0,
+        13.17,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Higher Timeframe",
+        0,
+        0.74,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Anchored VWAP",
+        0,
+        7.52,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "MACD vs Zero",
+        0,
+        15.76,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Divergence",
+        0,
+        11.21,
+        "Locked — price not in discount zone (0–50%)"
+      ]
+    ],
+    "sv_hit": false,
+    "sv_score": 0.0,
+    "sv_price": null,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": null,
+    "vol_spike": 1.14,
+    "rsi_val": null,
+    "macd_hist": null,
+    "macd_signal": null,
+    "rsi_div": false,
+    "macd_div": false,
+    "ob_quality": null,
+    "ob_dist": null,
+    "htf_hh": false,
+    "htf_hl": false,
+    "avwap_gap": 0.0,
+    "sweep_detected": false,
+    "wick_rejection": false,
+    "equal_lows": false,
+    "price_gate": 3.8500000000000005,
+    "price_ok": false,
+    "liq_confirmed": false,
+    "early_buy_research": false,
+    "sv_depth": 0.0
+  },
   "EAST.CA": {
     "ok": true,
     "price": 33.51,
@@ -102,26 +205,26 @@
     "early_buy_research": false,
     "sv_depth": 0.0
   },
-  "COMI.CA": {
+  "ABUK.CA": {
     "ok": true,
-    "price": 126.2,
+    "price": 70.87,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 141.34,
-    "eq": 130.11,
-    "buy_hi": 121.22,
-    "sell_lo": 138.99,
-    "avwap": 126.03,
-    "avwap_l": 123.25,
-    "score": 23,
-    "raw_score": 23,
+    "target": 79.37,
+    "eq": 82.17,
+    "buy_hi": 72.29,
+    "sell_lo": 92.05,
+    "avwap": 73.68,
+    "avwap_l": 71.61,
+    "score": 54,
+    "raw_score": 54.15,
     "ctx_label": "",
-    "signal": "Skip",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 2,
+    "signal": "Buy",
+    "tc": "#084298",
+    "tbg": "#cfe2ff",
+    "tbr": "#b6d4fe",
+    "r1": 5,
     "entry_zones": null,
     "pattern": {
       "ok": false,
@@ -131,293 +234,87 @@
     "rows": [
       [
         "Price Position",
-        2,
+        5,
         7.0,
-        "Mid-Discount @ 126.2 — 19.6% away from Deep Discount — 2/7.0"
+        "Buy Zone @ 70.9 — 4.1% above Deep Discount floor — 5/7.0"
       ],
       [
         "Liquidity Context",
-        6,
         13.87,
-        "Equal Lows x3 @ 123.9 — liquidity pool below"
+        13.87,
+        "Sweep & Reverse @ 68.3 — stop hunt confirmed ✓"
       ],
       [
         "Demand Zone (SV+VP)",
         0,
         26.72,
-        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
+        "HVN only — HVN @ 71.6 — 74% of peak vol — depth 75% into discount | No SV: No Stopping Volume detected in discount zone"
       ],
       [
         "Order Block Quality",
-        7,
+        12,
         13.17,
-        "Near OB zone 118.0–120.5 [Buy Zone] — quality 86% → 7/13.17"
+        "At OB zone 69.0–70.6 [Buy Zone] — quality 88% → 12/13.17"
       ],
       [
         "Higher Timeframe",
         0,
         0.74,
-        "Above MA50 (125.5) [no MA200] ✓ | MA50 flattening (-1.12) | Partial structure (HH:True, HL:False)"
+        "Below MA50 (81.6) [no MA200] | MA50 falling (-3.55) | Partial structure (HH:True, HL:False)"
       ],
       [
         "Anchored VWAP",
-        0,
         7.52,
-        "Above AVWAP 126.0"
+        7.52,
+        "At/below AVWAP lower band 71.6"
       ],
       [
         "MACD vs Zero",
-        8,
         15.76,
-        "MACD below zero (-0.1752), no cross yet — 2/4"
+        15.76,
+        "Bullish crossover BELOW zero (-3.1581) — 4/4"
       ],
       [
         "Divergence",
         0,
         11.21,
-        "No price LL (lo1=118.0, lo2=124.0) — no divergence"
+        "No divergence (price LL confirmed: 74.2→69.0, but indicators confirmed trend)"
       ]
     ],
     "sv_hit": false,
     "sv_score": 0.0,
     "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": -0.1752,
-    "vol_spike": 0.49,
-    "rsi_val": 50.397965679818675,
-    "macd_hist": -0.0479,
-    "macd_signal": -0.1273,
+    "hvn_hit": true,
+    "hvn_score": 0.741,
+    "hvn_price": 71.58,
+    "macd_val": -3.1581,
+    "vol_spike": 0.37,
+    "rsi_val": 36.67624644404582,
+    "macd_hist": 0.0518,
+    "macd_signal": -3.2099,
     "rsi_div": false,
     "macd_div": false,
-    "ob_quality": 0.86,
-    "ob_dist": 0.035,
+    "ob_quality": 0.88,
+    "ob_dist": 0.01,
     "htf_hh": true,
     "htf_hl": false,
-    "avwap_gap": 0.0,
-    "sweep_detected": false,
-    "wick_rejection": false,
-    "equal_lows": true,
-    "price_gate": 3.8500000000000005,
-    "price_ok": false,
-    "liq_confirmed": false,
-    "early_buy_research": false,
-    "sv_depth": 0.0
-  },
-  "TMGH.CA": {
-    "ok": true,
-    "price": 89.7,
-    "last_dt": "2026-12-07",
-    "is_fresh": true,
-    "price_src": "yfinance + TradingView patch",
-    "target": 100.46,
-    "eq": 88.7,
-    "buy_hi": 80.16,
-    "sell_lo": 97.24,
-    "avwap": 83.16,
-    "avwap_l": 80.15,
-    "score": 0,
-    "raw_score": 0,
-    "ctx_label": "",
-    "signal": "Skip",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 0,
-    "entry_zones": null,
-    "pattern": {
-      "ok": false,
-      "reason": "removed",
-      "label": ""
-    },
-    "rows": [
-      [
-        "Price Position",
-        0,
-        7.0,
-        "Premium Zone @ 89.7 — 4.1% above EQ — SMC setup inactive"
-      ],
-      [
-        "Liquidity Context",
-        0,
-        13.87,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Demand Zone (SV+VP)",
-        0,
-        26.72,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Order Block Quality",
-        0,
-        13.17,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Higher Timeframe",
-        0,
-        0.74,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Anchored VWAP",
-        0,
-        7.52,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "MACD vs Zero",
-        0,
-        15.76,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Divergence",
-        0,
-        11.21,
-        "Locked — price not in discount zone (0–50%)"
-      ]
-    ],
-    "sv_hit": false,
-    "sv_score": 0.0,
-    "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": null,
-    "vol_spike": 1.12,
-    "rsi_val": null,
-    "macd_hist": null,
-    "macd_signal": null,
-    "rsi_div": false,
-    "macd_div": false,
-    "ob_quality": null,
-    "ob_dist": null,
-    "htf_hh": false,
-    "htf_hl": false,
-    "avwap_gap": 0.0,
-    "sweep_detected": false,
+    "avwap_gap": 1.3543,
+    "sweep_detected": true,
     "wick_rejection": false,
     "equal_lows": false,
     "price_gate": 3.8500000000000005,
-    "price_ok": false,
-    "liq_confirmed": false,
-    "early_buy_research": false,
-    "sv_depth": 0.0
-  },
-  "ORAS.CA": {
-    "ok": true,
-    "price": 752.98,
-    "last_dt": "2026-12-07",
-    "is_fresh": true,
-    "price_src": "yfinance + TradingView patch",
-    "target": 843.34,
-    "eq": 415.47,
-    "buy_hi": 174.37,
-    "sell_lo": 656.56,
-    "avwap": 744.69,
-    "avwap_l": 744.69,
-    "score": 0,
-    "raw_score": 0,
-    "ctx_label": "",
-    "signal": "Skip",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 0,
-    "entry_zones": null,
-    "pattern": {
-      "ok": false,
-      "reason": "removed",
-      "label": ""
-    },
-    "rows": [
-      [
-        "Price Position",
-        0,
-        7.0,
-        "Premium Zone @ 753.0 — 49.0% above EQ — SMC setup inactive"
-      ],
-      [
-        "Liquidity Context",
-        0,
-        13.87,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Demand Zone (SV+VP)",
-        0,
-        26.72,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Order Block Quality",
-        0,
-        13.17,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Higher Timeframe",
-        0,
-        0.74,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Anchored VWAP",
-        0,
-        7.52,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "MACD vs Zero",
-        0,
-        15.76,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Divergence",
-        0,
-        11.21,
-        "Locked — price not in discount zone (0–50%)"
-      ]
-    ],
-    "sv_hit": false,
-    "sv_score": 0.0,
-    "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": null,
-    "vol_spike": null,
-    "rsi_val": null,
-    "macd_hist": null,
-    "macd_signal": null,
-    "rsi_div": false,
-    "macd_div": false,
-    "ob_quality": null,
-    "ob_dist": null,
-    "htf_hh": false,
-    "htf_hl": false,
-    "avwap_gap": 0.0,
-    "sweep_detected": false,
-    "wick_rejection": false,
-    "equal_lows": false,
-    "price_gate": 3.8500000000000005,
-    "price_ok": false,
-    "liq_confirmed": false,
+    "price_ok": true,
+    "liq_confirmed": true,
     "early_buy_research": false,
     "sv_depth": 0.0
   },
   "EFIH.CA": {
     "ok": true,
-    "price": 23.66,
+    "price": 23.6,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 26.5,
+    "target": 26.43,
     "eq": 23.19,
     "buy_hi": 21.1,
     "sell_lo": 25.28,
@@ -442,7 +339,7 @@
         "Price Position",
         0,
         7.0,
-        "Premium Zone @ 23.7 — 7.9% above EQ — SMC setup inactive"
+        "Premium Zone @ 23.6 — 6.9% above EQ — SMC setup inactive"
       ],
       [
         "Liquidity Context",
@@ -514,26 +411,26 @@
     "early_buy_research": false,
     "sv_depth": 0.0
   },
-  "EGAL.CA": {
+  "COMI.CA": {
     "ok": true,
-    "price": 294.2,
+    "price": 126.0,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 329.5,
-    "eq": 318.61,
-    "buy_hi": 278.66,
-    "sell_lo": 358.55,
-    "avwap": 295.4,
-    "avwap_l": 285.32,
-    "score": 29,
-    "raw_score": 28.869999999999997,
+    "target": 141.12,
+    "eq": 130.11,
+    "buy_hi": 121.22,
+    "sell_lo": 138.99,
+    "avwap": 126.02,
+    "avwap_l": 123.25,
+    "score": 24,
+    "raw_score": 24,
     "ctx_label": "",
     "signal": "Skip",
     "tc": "#721c24",
     "tbg": "#f8d7da",
     "tbr": "#f5c6cb",
-    "r1": 3,
+    "r1": 2,
     "entry_zones": null,
     "pattern": {
       "ok": false,
@@ -543,15 +440,15 @@
     "rows": [
       [
         "Price Position",
-        3,
+        2,
         7.0,
-        "Mid-Discount @ 294.2 — 13.6% away from Deep Discount — 3/7.0"
+        "Mid-Discount @ 126.0 — 18.8% away from Deep Discount — 2/7.0"
       ],
       [
         "Liquidity Context",
+        6,
         13.87,
-        13.87,
-        "Sweep & Reverse @ 285.3 — stop hunt confirmed ✓"
+        "Equal Lows x3 @ 123.9 — liquidity pool below"
       ],
       [
         "Demand Zone (SV+VP)",
@@ -561,33 +458,33 @@
       ],
       [
         "Order Block Quality",
-        3,
+        7,
         13.17,
-        "OB zone 275.7–275.9 [Buy Zone] — moderate distance → 3/13.17"
+        "Near OB zone 118.0–120.5 [Buy Zone] — quality 86% → 7/13.17"
       ],
       [
         "Higher Timeframe",
         0,
         0.74,
-        "Below MA50 (301.6) [no MA200] | MA50 falling (-9.07) | Partial structure (HH:False, HL:True)"
+        "Above MA50 (125.5) [no MA200] ✓ | MA50 flattening (-1.12) | Partial structure (HH:True, HL:False)"
       ],
       [
         "Anchored VWAP",
         1,
         7.52,
-        "Below AVWAP 295.4"
+        "Below AVWAP 126.0"
       ],
       [
         "MACD vs Zero",
         8,
         15.76,
-        "MACD below zero (-1.9705), no cross yet — 2/4"
+        "MACD below zero (-0.1911), no cross yet — 2/4"
       ],
       [
         "Divergence",
         0,
         11.21,
-        "No price LL (lo1=275.7, lo2=291.5) — no divergence"
+        "No price LL (lo1=118.0, lo2=124.0) — no divergence"
       ]
     ],
     "sv_hit": false,
@@ -596,47 +493,47 @@
     "hvn_hit": false,
     "hvn_score": 0.0,
     "hvn_price": null,
-    "macd_val": -1.9705,
-    "vol_spike": 0.22,
-    "rsi_val": 44.383399977701025,
-    "macd_hist": -0.5721,
-    "macd_signal": -1.3984,
+    "macd_val": -0.1911,
+    "vol_spike": 0.52,
+    "rsi_val": 49.72743217277139,
+    "macd_hist": -0.0607,
+    "macd_signal": -0.1305,
     "rsi_div": false,
     "macd_div": false,
-    "ob_quality": 0.76,
-    "ob_dist": 0.075,
-    "htf_hh": false,
-    "htf_hl": true,
-    "avwap_gap": 0.1194,
-    "sweep_detected": true,
+    "ob_quality": 0.86,
+    "ob_dist": 0.035,
+    "htf_hh": true,
+    "htf_hl": false,
+    "avwap_gap": 0.0088,
+    "sweep_detected": false,
     "wick_rejection": false,
-    "equal_lows": false,
+    "equal_lows": true,
     "price_gate": 3.8500000000000005,
     "price_ok": false,
-    "liq_confirmed": true,
+    "liq_confirmed": false,
     "early_buy_research": false,
     "sv_depth": 0.0
   },
-  "ABUK.CA": {
+  "ORAS.CA": {
     "ok": true,
-    "price": 70.9,
+    "price": 752.0,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 79.41,
-    "eq": 82.17,
-    "buy_hi": 72.29,
-    "sell_lo": 92.05,
-    "avwap": 73.68,
-    "avwap_l": 71.61,
-    "score": 54,
-    "raw_score": 54.15,
+    "target": 842.24,
+    "eq": 415.47,
+    "buy_hi": 174.37,
+    "sell_lo": 656.56,
+    "avwap": 744.36,
+    "avwap_l": 744.36,
+    "score": 0,
+    "raw_score": 0,
     "ctx_label": "",
-    "signal": "Buy",
-    "tc": "#084298",
-    "tbg": "#cfe2ff",
-    "tbr": "#b6d4fe",
-    "r1": 5,
+    "signal": "Skip",
+    "tc": "#721c24",
+    "tbg": "#f8d7da",
+    "tbr": "#f5c6cb",
+    "r1": 0,
     "entry_zones": null,
     "pattern": {
       "ok": false,
@@ -646,87 +543,87 @@
     "rows": [
       [
         "Price Position",
-        5,
+        0,
         7.0,
-        "Buy Zone @ 70.9 — 4.2% above Deep Discount floor — 5/7.0"
+        "Premium Zone @ 752.0 — 48.9% above EQ — SMC setup inactive"
       ],
       [
         "Liquidity Context",
+        0,
         13.87,
-        13.87,
-        "Sweep & Reverse @ 68.3 — stop hunt confirmed ✓"
+        "Locked — price not in discount zone (0–50%)"
       ],
       [
         "Demand Zone (SV+VP)",
         0,
         26.72,
-        "HVN only — HVN @ 71.6 — 74% of peak vol — depth 75% into discount | No SV: No Stopping Volume detected in discount zone"
+        "Locked — price not in discount zone (0–50%)"
       ],
       [
         "Order Block Quality",
-        12,
+        0,
         13.17,
-        "At OB zone 69.0–70.6 [Buy Zone] — quality 88% → 12/13.17"
+        "Locked — price not in discount zone (0–50%)"
       ],
       [
         "Higher Timeframe",
         0,
         0.74,
-        "Below MA50 (81.6) [no MA200] | MA50 falling (-3.55) | Partial structure (HH:True, HL:False)"
+        "Locked — price not in discount zone (0–50%)"
       ],
       [
         "Anchored VWAP",
+        0,
         7.52,
-        7.52,
-        "At/below AVWAP lower band 71.6"
+        "Locked — price not in discount zone (0–50%)"
       ],
       [
         "MACD vs Zero",
+        0,
         15.76,
-        15.76,
-        "Bullish crossover BELOW zero (-3.1558) — 4/4"
+        "Locked — price not in discount zone (0–50%)"
       ],
       [
         "Divergence",
         0,
         11.21,
-        "No divergence (price LL confirmed: 74.2→69.0, but indicators confirmed trend)"
+        "Locked — price not in discount zone (0–50%)"
       ]
     ],
     "sv_hit": false,
     "sv_score": 0.0,
     "sv_price": null,
-    "hvn_hit": true,
-    "hvn_score": 0.741,
-    "hvn_price": 71.58,
-    "macd_val": -3.1558,
-    "vol_spike": 0.36,
-    "rsi_val": 36.73020870245861,
-    "macd_hist": 0.0537,
-    "macd_signal": -3.2094,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": null,
+    "vol_spike": null,
+    "rsi_val": null,
+    "macd_hist": null,
+    "macd_signal": null,
     "rsi_div": false,
     "macd_div": false,
-    "ob_quality": 0.88,
-    "ob_dist": 0.01,
-    "htf_hh": true,
+    "ob_quality": null,
+    "ob_dist": null,
+    "htf_hh": false,
     "htf_hl": false,
-    "avwap_gap": 1.3403,
-    "sweep_detected": true,
+    "avwap_gap": 0.0,
+    "sweep_detected": false,
     "wick_rejection": false,
     "equal_lows": false,
     "price_gate": 3.8500000000000005,
-    "price_ok": true,
-    "liq_confirmed": true,
+    "price_ok": false,
+    "liq_confirmed": false,
     "early_buy_research": false,
     "sv_depth": 0.0
   },
   "ETEL.CA": {
     "ok": true,
-    "price": 132.33,
+    "price": 132.13,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 148.21,
+    "target": 147.99,
     "eq": 132.75,
     "buy_hi": 116.47,
     "sell_lo": 149.03,
@@ -751,7 +648,7 @@
         "Price Position",
         0,
         7.0,
-        "Mid-Discount @ 132.3 — 34.1% away from Deep Discount — 0/7.0"
+        "Mid-Discount @ 132.1 — 33.7% away from Deep Discount — 0/7.0"
       ],
       [
         "Liquidity Context",
@@ -775,7 +672,7 @@
         "Higher Timeframe",
         0,
         0.74,
-        "Below MA50 (135.5) [no MA200] | MA50 rising (+0.05) ✓ | Insufficient pivots (1 highs, 3 lows) — no structure"
+        "Below MA50 (135.5) [no MA200] | MA50 rising (+0.04) ✓ | Insufficient pivots (1 highs, 3 lows) — no structure"
       ],
       [
         "Anchored VWAP",
@@ -787,7 +684,7 @@
         "MACD vs Zero",
         8,
         15.76,
-        "MACD below zero (-0.4152), no cross yet — 2/4"
+        "MACD below zero (-0.4311), no cross yet — 2/4"
       ],
       [
         "Divergence",
@@ -802,18 +699,18 @@
     "hvn_hit": false,
     "hvn_score": 0.0,
     "hvn_price": null,
-    "macd_val": -0.4152,
-    "vol_spike": 0.49,
-    "rsi_val": 47.24429348235765,
-    "macd_hist": -0.8908,
-    "macd_signal": 0.4755,
+    "macd_val": -0.4311,
+    "vol_spike": 0.5,
+    "rsi_val": 46.92505636620954,
+    "macd_hist": -0.9035,
+    "macd_signal": 0.4724,
     "rsi_div": false,
     "macd_div": false,
     "ob_quality": null,
     "ob_dist": null,
     "htf_hh": false,
     "htf_hl": false,
-    "avwap_gap": 0.2953,
+    "avwap_gap": 0.33,
     "sweep_detected": true,
     "wick_rejection": false,
     "equal_lows": false,
@@ -823,26 +720,26 @@
     "early_buy_research": false,
     "sv_depth": 0.0
   },
-  "ORHD.CA": {
+  "EGAL.CA": {
     "ok": true,
-    "price": 11.27,
+    "price": 294.44,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 12.62,
-    "eq": 26.25,
-    "buy_hi": 13.82,
-    "sell_lo": 38.67,
-    "avwap": 10.33,
-    "avwap_l": 9.77,
-    "score": 30,
-    "raw_score": 29.74,
+    "target": 329.77,
+    "eq": 318.61,
+    "buy_hi": 278.66,
+    "sell_lo": 358.55,
+    "avwap": 295.4,
+    "avwap_l": 285.32,
+    "score": 29,
+    "raw_score": 28.869999999999997,
     "ctx_label": "",
     "signal": "Skip",
     "tc": "#721c24",
     "tbg": "#f8d7da",
     "tbr": "#f5c6cb",
-    "r1": 6,
+    "r1": 3,
     "entry_zones": null,
     "pattern": {
       "ok": false,
@@ -852,76 +749,488 @@
     "rows": [
       [
         "Price Position",
-        6,
+        3,
         7.0,
-        "Buy Zone @ 11.3 — 32.6% above Deep Discount floor — 6/7.0"
+        "Mid-Discount @ 294.4 — 13.8% away from Deep Discount — 3/7.0"
       ],
       [
         "Liquidity Context",
-        8,
         13.87,
-        "Rejection wick @ 10.9 — lower wick 71% of range · Rejection wick @ 10.8 — lower wick 67% of range"
+        13.87,
+        "Sweep & Reverse @ 285.3 — stop hunt confirmed ✓"
       ],
       [
         "Demand Zone (SV+VP)",
         0,
         26.72,
-        "HVN only — HVN @ 11.2 — 100% of peak vol — depth 85% into discount | No SV: No Stopping Volume detected in discount zone"
+        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
       ],
       [
         "Order Block Quality",
-        7,
+        3,
         13.17,
-        "Near OB zone 10.7–11.0 [Buy Zone] — quality 87% → 7/13.17"
+        "OB zone 275.7–275.9 [Buy Zone] — moderate distance → 3/13.17"
       ],
       [
         "Higher Timeframe",
+        0,
         0.74,
-        0.74,
-        "Above MA50 (11.2) [no MA200] ✓ | MA50 falling (-5.60) | HH+HL structure confirmed ✓"
+        "Below MA50 (301.6) [no MA200] | MA50 falling (-9.06) | Partial structure (HH:False, HL:True)"
       ],
       [
         "Anchored VWAP",
-        0,
+        1,
         7.52,
-        "Above AVWAP 10.3"
+        "Below AVWAP 295.4"
       ],
       [
         "MACD vs Zero",
         8,
         15.76,
-        "MACD below zero (-0.4758), no cross yet — 2/4"
+        "MACD below zero (-1.9514), no cross yet — 2/4"
       ],
       [
         "Divergence",
         0,
         11.21,
-        "No price LL (lo1=9.2, lo2=9.8) — no divergence"
+        "No price LL (lo1=275.7, lo2=291.5) — no divergence"
       ]
     ],
     "sv_hit": false,
     "sv_score": 0.0,
     "sv_price": null,
-    "hvn_hit": true,
-    "hvn_score": 1.0,
-    "hvn_price": 11.16,
-    "macd_val": -0.4758,
-    "vol_spike": 1.62,
-    "rsi_val": 47.91216837397347,
-    "macd_hist": 0.4164,
-    "macd_signal": -0.8922,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": -1.9514,
+    "vol_spike": 0.22,
+    "rsi_val": 44.64012448144588,
+    "macd_hist": -0.5568,
+    "macd_signal": -1.3946,
     "rsi_div": false,
     "macd_div": false,
-    "ob_quality": 0.87,
-    "ob_dist": 0.035,
+    "ob_quality": 0.76,
+    "ob_dist": 0.075,
+    "htf_hh": false,
+    "htf_hl": true,
+    "avwap_gap": 0.0956,
+    "sweep_detected": true,
+    "wick_rejection": false,
+    "equal_lows": false,
+    "price_gate": 3.8500000000000005,
+    "price_ok": false,
+    "liq_confirmed": true,
+    "early_buy_research": false,
+    "sv_depth": 0.0
+  },
+  "PHDC.CA": {
+    "ok": true,
+    "price": 11.35,
+    "last_dt": "2026-12-07",
+    "is_fresh": true,
+    "price_src": "yfinance + TradingView patch",
+    "target": 12.71,
+    "eq": 13.27,
+    "buy_hi": 11.21,
+    "sell_lo": 15.32,
+    "avwap": 11.54,
+    "avwap_l": 11.15,
+    "score": 29,
+    "raw_score": 28.869999999999997,
+    "ctx_label": "",
+    "signal": "Skip",
+    "tc": "#721c24",
+    "tbg": "#f8d7da",
+    "tbr": "#f5c6cb",
+    "r1": 4,
+    "entry_zones": null,
+    "pattern": {
+      "ok": false,
+      "reason": "removed",
+      "label": ""
+    },
+    "rows": [
+      [
+        "Price Position",
+        4,
+        7.0,
+        "Mid-Discount @ 11.3 — 2.4% away from Deep Discount — 4/7.0"
+      ],
+      [
+        "Liquidity Context",
+        13.87,
+        13.87,
+        "Sweep & Reverse @ 10.9 — stop hunt confirmed ✓"
+      ],
+      [
+        "Demand Zone (SV+VP)",
+        0,
+        26.72,
+        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
+      ],
+      [
+        "Order Block Quality",
+        0,
+        13.17,
+        "No valid OB found in discount zone (last 40 bars)"
+      ],
+      [
+        "Higher Timeframe",
+        0,
+        0.74,
+        "Below MA50 (12.0) [no MA200] | MA50 falling (-0.41) | Partial structure (HH:False, HL:True)"
+      ],
+      [
+        "Anchored VWAP",
+        3,
+        7.52,
+        "Below AVWAP 11.5"
+      ],
+      [
+        "MACD vs Zero",
+        8,
+        15.76,
+        "MACD below zero (-0.2335), no cross yet — 2/4"
+      ],
+      [
+        "Divergence",
+        0,
+        11.21,
+        "No price LL (lo1=10.6, lo2=11.0) — no divergence"
+      ]
+    ],
+    "sv_hit": false,
+    "sv_score": 0.0,
+    "sv_price": null,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": -0.2335,
+    "vol_spike": 0.53,
+    "rsi_val": 45.736444152577775,
+    "macd_hist": 0.0233,
+    "macd_signal": -0.2568,
+    "rsi_div": false,
+    "macd_div": false,
+    "ob_quality": null,
+    "ob_dist": null,
+    "htf_hh": false,
+    "htf_hl": true,
+    "avwap_gap": 0.4983,
+    "sweep_detected": true,
+    "wick_rejection": false,
+    "equal_lows": false,
+    "price_gate": 3.5,
+    "price_ok": true,
+    "liq_confirmed": true,
+    "early_buy_research": false,
+    "sv_depth": 0.0
+  },
+  "FWRY.CA": {
+    "ok": true,
+    "price": 18.59,
+    "last_dt": "2026-12-07",
+    "is_fresh": true,
+    "price_src": "yfinance + TradingView patch",
+    "target": 20.82,
+    "eq": 17.53,
+    "buy_hi": 15.95,
+    "sell_lo": 19.1,
+    "avwap": 17.57,
+    "avwap_l": 16.88,
+    "score": 0,
+    "raw_score": 0,
+    "ctx_label": "",
+    "signal": "Skip",
+    "tc": "#721c24",
+    "tbg": "#f8d7da",
+    "tbr": "#f5c6cb",
+    "r1": 0,
+    "entry_zones": null,
+    "pattern": {
+      "ok": false,
+      "reason": "removed",
+      "label": ""
+    },
+    "rows": [
+      [
+        "Price Position",
+        0,
+        7.0,
+        "Premium Zone @ 18.6 — 23.6% above EQ — SMC setup inactive"
+      ],
+      [
+        "Liquidity Context",
+        0,
+        13.87,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Demand Zone (SV+VP)",
+        0,
+        26.72,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Order Block Quality",
+        0,
+        13.17,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Higher Timeframe",
+        0,
+        0.74,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Anchored VWAP",
+        0,
+        7.52,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "MACD vs Zero",
+        0,
+        15.76,
+        "Locked — price not in discount zone (0–50%)"
+      ],
+      [
+        "Divergence",
+        0,
+        11.21,
+        "Locked — price not in discount zone (0–50%)"
+      ]
+    ],
+    "sv_hit": false,
+    "sv_score": 0.0,
+    "sv_price": null,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": null,
+    "vol_spike": 1.57,
+    "rsi_val": null,
+    "macd_hist": null,
+    "macd_signal": null,
+    "rsi_div": false,
+    "macd_div": false,
+    "ob_quality": null,
+    "ob_dist": null,
+    "htf_hh": false,
+    "htf_hl": false,
+    "avwap_gap": 0.0,
+    "sweep_detected": false,
+    "wick_rejection": false,
+    "equal_lows": false,
+    "price_gate": 3.5,
+    "price_ok": false,
+    "liq_confirmed": false,
+    "early_buy_research": false,
+    "sv_depth": 0.0
+  },
+  "JUFO.CA": {
+    "ok": true,
+    "price": 22.04,
+    "last_dt": "2026-12-07",
+    "is_fresh": true,
+    "price_src": "yfinance + TradingView patch",
+    "target": 24.68,
+    "eq": 24.49,
+    "buy_hi": 22.06,
+    "sell_lo": 26.93,
+    "avwap": 23.09,
+    "avwap_l": 22.15,
+    "score": 52,
+    "raw_score": 52.36,
+    "ctx_label": "",
+    "signal": "Buy",
+    "tc": "#084298",
+    "tbg": "#cfe2ff",
+    "tbr": "#b6d4fe",
+    "r1": 4,
+    "entry_zones": null,
+    "pattern": {
+      "ok": false,
+      "reason": "removed",
+      "label": ""
+    },
+    "rows": [
+      [
+        "Price Position",
+        4,
+        7.0,
+        "Buy Zone @ 22.0 — 4.9% above Deep Discount floor — 4/7.0"
+      ],
+      [
+        "Liquidity Context",
+        13.87,
+        13.87,
+        "Sweep & Reverse @ 21.6 — stop hunt confirmed ✓"
+      ],
+      [
+        "Demand Zone (SV+VP)",
+        0,
+        26.72,
+        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
+      ],
+      [
+        "Order Block Quality",
+        0,
+        13.17,
+        "No valid OB found in discount zone (last 40 bars)"
+      ],
+      [
+        "Higher Timeframe",
+        0,
+        0.74,
+        "Below MA50 (23.5) [no MA200] | MA50 falling (-0.87) | Partial structure (HH:False, HL:True)"
+      ],
+      [
+        "Anchored VWAP",
+        7.52,
+        7.52,
+        "At/below AVWAP lower band 22.2"
+      ],
+      [
+        "MACD vs Zero",
+        15.76,
+        15.76,
+        "Bullish crossover BELOW zero (-0.5074) — 4/4"
+      ],
+      [
+        "Divergence",
+        11.21,
+        11.21,
+        "STRONG: RSI div (RSI 33.3→35.0 ↑, price ↓) | MACD div (MACD -1.0054→-0.5910 ↑, price ↓)"
+      ]
+    ],
+    "sv_hit": false,
+    "sv_score": 0.0,
+    "sv_price": null,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": -0.5074,
+    "vol_spike": 0.41,
+    "rsi_val": 40.91227618211577,
+    "macd_hist": 0.0055,
+    "macd_signal": -0.5129,
+    "rsi_div": true,
+    "macd_div": true,
+    "ob_quality": null,
+    "ob_dist": null,
+    "htf_hh": false,
+    "htf_hl": true,
+    "avwap_gap": 1.1178,
+    "sweep_detected": true,
+    "wick_rejection": false,
+    "equal_lows": false,
+    "price_gate": 3.8500000000000005,
+    "price_ok": true,
+    "liq_confirmed": true,
+    "early_buy_research": false,
+    "sv_depth": 0.0
+  },
+  "EMFD.CA": {
+    "ok": true,
+    "price": 12.71,
+    "last_dt": "2026-12-07",
+    "is_fresh": true,
+    "price_src": "yfinance + TradingView patch",
+    "target": 14.24,
+    "eq": 12.95,
+    "buy_hi": 11.31,
+    "sell_lo": 14.6,
+    "avwap": 12.31,
+    "avwap_l": 11.95,
+    "score": 10,
+    "raw_score": 9.74,
+    "ctx_label": "",
+    "signal": "Skip",
+    "tc": "#721c24",
+    "tbg": "#f8d7da",
+    "tbr": "#f5c6cb",
+    "r1": 1,
+    "entry_zones": null,
+    "pattern": {
+      "ok": false,
+      "reason": "removed",
+      "label": ""
+    },
+    "rows": [
+      [
+        "Price Position",
+        1,
+        7.0,
+        "Mid-Discount @ 12.7 — 29.9% away from Deep Discount — 1/7.0"
+      ],
+      [
+        "Liquidity Context",
+        8,
+        13.87,
+        "Rejection wick @ 12.7 — lower wick 67% of range"
+      ],
+      [
+        "Demand Zone (SV+VP)",
+        0,
+        26.72,
+        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
+      ],
+      [
+        "Order Block Quality",
+        0,
+        13.17,
+        "No valid OB found in discount zone (last 40 bars)"
+      ],
+      [
+        "Higher Timeframe",
+        0.74,
+        0.74,
+        "Above MA50 (12.3) [no MA200] ✓ | MA50 falling (-0.22) | HH+HL structure confirmed ✓"
+      ],
+      [
+        "Anchored VWAP",
+        0,
+        7.52,
+        "Above AVWAP 12.3"
+      ],
+      [
+        "MACD vs Zero",
+        0,
+        15.76,
+        "MACD above zero (0.1147) — no score"
+      ],
+      [
+        "Divergence",
+        0,
+        11.21,
+        "No price LL (lo1=11.5, lo2=11.9) — no divergence"
+      ]
+    ],
+    "sv_hit": false,
+    "sv_score": 0.0,
+    "sv_price": null,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": 0.1147,
+    "vol_spike": 0.55,
+    "rsi_val": 54.54542421826103,
+    "macd_hist": 0.0505,
+    "macd_signal": 0.0642,
+    "rsi_div": false,
+    "macd_div": false,
+    "ob_quality": null,
+    "ob_dist": null,
     "htf_hh": true,
     "htf_hl": true,
     "avwap_gap": 0.0,
     "sweep_detected": false,
     "wick_rejection": true,
     "equal_lows": false,
-    "price_gate": 3.8500000000000005,
-    "price_ok": true,
+    "price_gate": 3.5,
+    "price_ok": false,
     "liq_confirmed": false,
     "early_buy_research": false,
     "sv_depth": 0.0
@@ -1009,7 +1318,7 @@
     "hvn_score": 0.0,
     "hvn_price": null,
     "macd_val": null,
-    "vol_spike": 1.89,
+    "vol_spike": 1.9,
     "rsi_val": null,
     "macd_hist": null,
     "macd_signal": null,
@@ -1029,26 +1338,26 @@
     "early_buy_research": false,
     "sv_depth": 0.0
   },
-  "ADIB.CA": {
+  "ORHD.CA": {
     "ok": true,
-    "price": 47.85,
+    "price": 11.29,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 53.59,
-    "eq": 49.41,
-    "buy_hi": 45.03,
-    "sell_lo": 53.78,
-    "avwap": 47.37,
-    "avwap_l": 45.93,
-    "score": 24,
-    "raw_score": 23.61,
+    "target": 12.64,
+    "eq": 26.25,
+    "buy_hi": 13.82,
+    "sell_lo": 38.67,
+    "avwap": 10.33,
+    "avwap_l": 9.77,
+    "score": 30,
+    "raw_score": 29.74,
     "ctx_label": "",
     "signal": "Skip",
     "tc": "#721c24",
     "tbg": "#f8d7da",
     "tbr": "#f5c6cb",
-    "r1": 1,
+    "r1": 6,
     "entry_zones": null,
     "pattern": {
       "ok": false,
@@ -1058,396 +1367,87 @@
     "rows": [
       [
         "Price Position",
-        1,
+        6,
         7.0,
-        "Mid-Discount @ 47.9 — 22.6% away from Deep Discount — 1/7.0"
+        "Buy Zone @ 11.3 — 32.8% above Deep Discount floor — 6/7.0"
       ],
       [
         "Liquidity Context",
+        8,
         13.87,
-        13.87,
-        "Sweep & Reverse @ 45.3 — stop hunt confirmed ✓"
+        "Rejection wick @ 10.9 — lower wick 71% of range · Rejection wick @ 10.8 — lower wick 67% of range"
       ],
       [
         "Demand Zone (SV+VP)",
         0,
         26.72,
-        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
+        "HVN only — HVN @ 11.2 — 100% of peak vol — depth 85% into discount | No SV: No Stopping Volume detected in discount zone"
       ],
       [
         "Order Block Quality",
-        0,
+        7,
         13.17,
-        "No valid OB found in discount zone (last 40 bars)"
+        "Near OB zone 10.7–11.0 [Buy Zone] — quality 87% → 7/13.17"
       ],
       [
         "Higher Timeframe",
         0.74,
         0.74,
-        "Above MA50 (47.4) [no MA200] ✓ | MA50 falling (-0.88) | HH+HL structure confirmed ✓"
+        "Above MA50 (11.2) [no MA200] ✓ | MA50 falling (-5.59) | HH+HL structure confirmed ✓"
       ],
       [
         "Anchored VWAP",
         0,
         7.52,
-        "Above AVWAP 47.4"
+        "Above AVWAP 10.3"
       ],
       [
         "MACD vs Zero",
         8,
         15.76,
-        "MACD below zero (-0.0583), no cross yet — 2/4"
+        "MACD below zero (-0.4742), no cross yet — 2/4"
       ],
       [
         "Divergence",
         0,
         11.21,
-        "No price LL (lo1=44.5, lo2=45.9) — no divergence"
+        "No price LL (lo1=9.2, lo2=9.8) — no divergence"
       ]
     ],
     "sv_hit": false,
     "sv_score": 0.0,
     "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": -0.0583,
-    "vol_spike": 0.4,
-    "rsi_val": 51.975300236314574,
-    "macd_hist": 0.1157,
-    "macd_signal": -0.174,
+    "hvn_hit": true,
+    "hvn_score": 1.0,
+    "hvn_price": 11.16,
+    "macd_val": -0.4742,
+    "vol_spike": 1.65,
+    "rsi_val": 48.20333209160115,
+    "macd_hist": 0.4177,
+    "macd_signal": -0.8919,
     "rsi_div": false,
     "macd_div": false,
-    "ob_quality": null,
-    "ob_dist": null,
+    "ob_quality": 0.87,
+    "ob_dist": 0.035,
     "htf_hh": true,
     "htf_hl": true,
     "avwap_gap": 0.0,
-    "sweep_detected": true,
-    "wick_rejection": false,
-    "equal_lows": false,
-    "price_gate": 3.8500000000000005,
-    "price_ok": false,
-    "liq_confirmed": true,
-    "early_buy_research": false,
-    "sv_depth": 0.0
-  },
-  "PHDC.CA": {
-    "ok": true,
-    "price": 11.34,
-    "last_dt": "2026-12-07",
-    "is_fresh": true,
-    "price_src": "yfinance + TradingView patch",
-    "target": 12.7,
-    "eq": 13.27,
-    "buy_hi": 11.21,
-    "sell_lo": 15.32,
-    "avwap": 11.55,
-    "avwap_l": 11.15,
-    "score": 29,
-    "raw_score": 28.869999999999997,
-    "ctx_label": "",
-    "signal": "Skip",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 4,
-    "entry_zones": null,
-    "pattern": {
-      "ok": false,
-      "reason": "removed",
-      "label": ""
-    },
-    "rows": [
-      [
-        "Price Position",
-        4,
-        7.0,
-        "Mid-Discount @ 11.3 — 2.2% away from Deep Discount — 4/7.0"
-      ],
-      [
-        "Liquidity Context",
-        13.87,
-        13.87,
-        "Sweep & Reverse @ 10.9 — stop hunt confirmed ✓"
-      ],
-      [
-        "Demand Zone (SV+VP)",
-        0,
-        26.72,
-        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
-      ],
-      [
-        "Order Block Quality",
-        0,
-        13.17,
-        "No valid OB found in discount zone (last 40 bars)"
-      ],
-      [
-        "Higher Timeframe",
-        0,
-        0.74,
-        "Below MA50 (12.0) [no MA200] | MA50 falling (-0.41) | Partial structure (HH:False, HL:True)"
-      ],
-      [
-        "Anchored VWAP",
-        3,
-        7.52,
-        "Below AVWAP 11.5"
-      ],
-      [
-        "MACD vs Zero",
-        8,
-        15.76,
-        "MACD below zero (-0.2343), no cross yet — 2/4"
-      ],
-      [
-        "Divergence",
-        0,
-        11.21,
-        "No price LL (lo1=10.6, lo2=11.0) — no divergence"
-      ]
-    ],
-    "sv_hit": false,
-    "sv_score": 0.0,
-    "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": -0.2343,
-    "vol_spike": 0.48,
-    "rsi_val": 45.560966110027415,
-    "macd_hist": 0.0227,
-    "macd_signal": -0.257,
-    "rsi_div": false,
-    "macd_div": false,
-    "ob_quality": null,
-    "ob_dist": null,
-    "htf_hh": false,
-    "htf_hl": true,
-    "avwap_gap": 0.5249,
-    "sweep_detected": true,
-    "wick_rejection": false,
-    "equal_lows": false,
-    "price_gate": 3.5,
-    "price_ok": true,
-    "liq_confirmed": true,
-    "early_buy_research": false,
-    "sv_depth": 0.0
-  },
-  "FWRY.CA": {
-    "ok": true,
-    "price": 18.51,
-    "last_dt": "2026-12-07",
-    "is_fresh": true,
-    "price_src": "yfinance + TradingView patch",
-    "target": 20.73,
-    "eq": 17.53,
-    "buy_hi": 15.95,
-    "sell_lo": 19.1,
-    "avwap": 17.57,
-    "avwap_l": 16.88,
-    "score": 0,
-    "raw_score": 0,
-    "ctx_label": "",
-    "signal": "Skip",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 0,
-    "entry_zones": null,
-    "pattern": {
-      "ok": false,
-      "reason": "removed",
-      "label": ""
-    },
-    "rows": [
-      [
-        "Price Position",
-        0,
-        7.0,
-        "Premium Zone @ 18.5 — 21.8% above EQ — SMC setup inactive"
-      ],
-      [
-        "Liquidity Context",
-        0,
-        13.87,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Demand Zone (SV+VP)",
-        0,
-        26.72,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Order Block Quality",
-        0,
-        13.17,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Higher Timeframe",
-        0,
-        0.74,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Anchored VWAP",
-        0,
-        7.52,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "MACD vs Zero",
-        0,
-        15.76,
-        "Locked — price not in discount zone (0–50%)"
-      ],
-      [
-        "Divergence",
-        0,
-        11.21,
-        "Locked — price not in discount zone (0–50%)"
-      ]
-    ],
-    "sv_hit": false,
-    "sv_score": 0.0,
-    "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": null,
-    "vol_spike": 1.53,
-    "rsi_val": null,
-    "macd_hist": null,
-    "macd_signal": null,
-    "rsi_div": false,
-    "macd_div": false,
-    "ob_quality": null,
-    "ob_dist": null,
-    "htf_hh": false,
-    "htf_hl": false,
-    "avwap_gap": 0.0,
     "sweep_detected": false,
-    "wick_rejection": false,
-    "equal_lows": false,
-    "price_gate": 3.5,
-    "price_ok": false,
-    "liq_confirmed": false,
-    "early_buy_research": false,
-    "sv_depth": 0.0
-  },
-  "JUFO.CA": {
-    "ok": true,
-    "price": 22.05,
-    "last_dt": "2026-12-07",
-    "is_fresh": true,
-    "price_src": "yfinance + TradingView patch",
-    "target": 24.7,
-    "eq": 24.49,
-    "buy_hi": 22.06,
-    "sell_lo": 26.93,
-    "avwap": 23.09,
-    "avwap_l": 22.15,
-    "score": 52,
-    "raw_score": 52.36,
-    "ctx_label": "",
-    "signal": "Buy",
-    "tc": "#084298",
-    "tbg": "#cfe2ff",
-    "tbr": "#b6d4fe",
-    "r1": 4,
-    "entry_zones": null,
-    "pattern": {
-      "ok": false,
-      "reason": "removed",
-      "label": ""
-    },
-    "rows": [
-      [
-        "Price Position",
-        4,
-        7.0,
-        "Buy Zone @ 22.1 — 5.0% above Deep Discount floor — 4/7.0"
-      ],
-      [
-        "Liquidity Context",
-        13.87,
-        13.87,
-        "Sweep & Reverse @ 21.6 — stop hunt confirmed ✓"
-      ],
-      [
-        "Demand Zone (SV+VP)",
-        0,
-        26.72,
-        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
-      ],
-      [
-        "Order Block Quality",
-        0,
-        13.17,
-        "No valid OB found in discount zone (last 40 bars)"
-      ],
-      [
-        "Higher Timeframe",
-        0,
-        0.74,
-        "Below MA50 (23.5) [no MA200] | MA50 falling (-0.87) | Partial structure (HH:False, HL:True)"
-      ],
-      [
-        "Anchored VWAP",
-        7.52,
-        7.52,
-        "At/below AVWAP lower band 22.2"
-      ],
-      [
-        "MACD vs Zero",
-        15.76,
-        15.76,
-        "Bullish crossover BELOW zero (-0.5066) — 4/4"
-      ],
-      [
-        "Divergence",
-        11.21,
-        11.21,
-        "STRONG: RSI div (RSI 33.3→35.0 ↑, price ↓) | MACD div (MACD -1.0054→-0.5910 ↑, price ↓)"
-      ]
-    ],
-    "sv_hit": false,
-    "sv_score": 0.0,
-    "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": -0.5066,
-    "vol_spike": 0.41,
-    "rsi_val": 41.002082336884214,
-    "macd_hist": 0.0061,
-    "macd_signal": -0.5127,
-    "rsi_div": true,
-    "macd_div": true,
-    "ob_quality": null,
-    "ob_dist": null,
-    "htf_hh": false,
-    "htf_hl": true,
-    "avwap_gap": 1.1073,
-    "sweep_detected": true,
-    "wick_rejection": false,
+    "wick_rejection": true,
     "equal_lows": false,
     "price_gate": 3.8500000000000005,
     "price_ok": true,
-    "liq_confirmed": true,
+    "liq_confirmed": false,
     "early_buy_research": false,
     "sv_depth": 0.0
   },
   "EFID.CA": {
     "ok": true,
-    "price": 21.0,
+    "price": 20.9,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 23.52,
+    "target": 23.41,
     "eq": 25.45,
     "buy_hi": 18.84,
     "sell_lo": 32.06,
@@ -1472,7 +1472,7 @@
         "Price Position",
         3,
         7.0,
-        "Mid-Discount @ 21.0 — 11.4% away from Deep Discount — 3/7.0"
+        "Mid-Discount @ 20.9 — 10.9% away from Deep Discount — 3/7.0"
       ],
       [
         "Liquidity Context",
@@ -1508,7 +1508,7 @@
         "MACD vs Zero",
         0,
         15.76,
-        "MACD above zero (0.4267) — no score"
+        "MACD above zero (0.4188) — no score"
       ],
       [
         "Divergence",
@@ -1523,11 +1523,11 @@
     "hvn_hit": true,
     "hvn_score": 1.0,
     "hvn_price": 18.37,
-    "macd_val": 0.4267,
+    "macd_val": 0.4188,
     "vol_spike": 0.16,
-    "rsi_val": 53.73078052094834,
-    "macd_hist": 0.0597,
-    "macd_signal": 0.367,
+    "rsi_val": 52.85978273484548,
+    "macd_hist": 0.0533,
+    "macd_signal": 0.3655,
     "rsi_div": false,
     "macd_div": false,
     "ob_quality": 0.51,
@@ -1544,129 +1544,26 @@
     "early_buy_research": false,
     "sv_depth": 0.0
   },
-  "BTFH.CA": {
+  "ADIB.CA": {
     "ok": true,
-    "price": 2.2,
+    "price": 47.76,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 2.46,
-    "eq": 2.6,
-    "buy_hi": 2.21,
-    "sell_lo": 2.98,
-    "avwap": 2.29,
-    "avwap_l": 2.19,
-    "score": 39,
-    "raw_score": 39.21,
-    "ctx_label": "",
-    "signal": "Wait",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 4,
-    "entry_zones": null,
-    "pattern": {
-      "ok": false,
-      "reason": "removed",
-      "label": ""
-    },
-    "rows": [
-      [
-        "Price Position",
-        4,
-        7.0,
-        "Buy Zone @ 2.2 — 7.3% above Deep Discount floor — 4/7.0"
-      ],
-      [
-        "Liquidity Context",
-        0,
-        13.87,
-        "No liquidity event detected ⏳ Adjusted score 39 below entry gate (40) — quality pending"
-      ],
-      [
-        "Demand Zone (SV+VP)",
-        0,
-        26.72,
-        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
-      ],
-      [
-        "Order Block Quality",
-        10,
-        13.17,
-        "At OB zone 2.2–2.2 [Buy Zone] — quality 78% → 10/13.17"
-      ],
-      [
-        "Higher Timeframe",
-        0,
-        0.74,
-        "Below MA50 (2.4) [no MA200] | MA50 falling (-0.13) | Partial structure (HH:False, HL:True)"
-      ],
-      [
-        "Anchored VWAP",
-        6,
-        7.52,
-        "Below AVWAP 2.3"
-      ],
-      [
-        "MACD vs Zero",
-        8,
-        15.76,
-        "MACD below zero (-0.0785), no cross yet — 2/4"
-      ],
-      [
-        "Divergence",
-        11.21,
-        11.21,
-        "STRONG: RSI div (RSI 23.9→30.2 ↑, price ↓) | MACD div (MACD -0.1577→-0.1035 ↑, price ↓)"
-      ]
-    ],
-    "sv_hit": false,
-    "sv_score": 0.0,
-    "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": -0.0785,
-    "vol_spike": 0.99,
-    "rsi_val": 42.027852620827346,
-    "macd_hist": 0.0086,
-    "macd_signal": -0.0871,
-    "rsi_div": true,
-    "macd_div": true,
-    "ob_quality": 0.78,
-    "ob_dist": 0.01,
-    "htf_hh": false,
-    "htf_hl": true,
-    "avwap_gap": 0.8976,
-    "sweep_detected": false,
-    "wick_rejection": false,
-    "equal_lows": false,
-    "price_gate": 3.8500000000000005,
-    "price_ok": true,
-    "liq_confirmed": false,
-    "early_buy_research": false,
-    "sv_depth": 0.0
-  },
-  "EMFD.CA": {
-    "ok": true,
-    "price": 12.8,
-    "last_dt": "2026-12-07",
-    "is_fresh": true,
-    "price_src": "yfinance + TradingView patch",
-    "target": 14.34,
-    "eq": 12.95,
-    "buy_hi": 11.31,
-    "sell_lo": 14.6,
-    "avwap": 12.31,
-    "avwap_l": 11.95,
-    "score": 9,
-    "raw_score": 8.74,
+    "target": 53.49,
+    "eq": 49.41,
+    "buy_hi": 45.03,
+    "sell_lo": 53.78,
+    "avwap": 47.37,
+    "avwap_l": 45.93,
+    "score": 25,
+    "raw_score": 24.61,
     "ctx_label": "",
     "signal": "Skip",
     "tc": "#721c24",
     "tbg": "#f8d7da",
     "tbr": "#f5c6cb",
-    "r1": 0,
+    "r1": 2,
     "entry_zones": null,
     "pattern": {
       "ok": false,
@@ -1676,15 +1573,15 @@
     "rows": [
       [
         "Price Position",
-        0,
+        2,
         7.0,
-        "Mid-Discount @ 12.8 — 31.8% away from Deep Discount — 0/7.0"
+        "Mid-Discount @ 47.8 — 21.8% away from Deep Discount — 2/7.0"
       ],
       [
         "Liquidity Context",
-        8,
         13.87,
-        "Rejection wick @ 12.7 — lower wick 67% of range"
+        13.87,
+        "Sweep & Reverse @ 45.3 — stop hunt confirmed ✓"
       ],
       [
         "Demand Zone (SV+VP)",
@@ -1702,25 +1599,25 @@
         "Higher Timeframe",
         0.74,
         0.74,
-        "Above MA50 (12.3) [no MA200] ✓ | MA50 falling (-0.22) | HH+HL structure confirmed ✓"
+        "Above MA50 (47.4) [no MA200] ✓ | MA50 falling (-0.88) | HH+HL structure confirmed ✓"
       ],
       [
         "Anchored VWAP",
         0,
         7.52,
-        "Above AVWAP 12.3"
+        "Above AVWAP 47.4"
       ],
       [
         "MACD vs Zero",
-        0,
+        8,
         15.76,
-        "MACD above zero (0.1219) — no score"
+        "MACD below zero (-0.0655), no cross yet — 2/4"
       ],
       [
         "Divergence",
         0,
         11.21,
-        "No price LL (lo1=11.5, lo2=11.9) — no divergence"
+        "No price LL (lo1=44.5, lo2=45.9) — no divergence"
       ]
     ],
     "sv_hit": false,
@@ -1729,11 +1626,11 @@
     "hvn_hit": false,
     "hvn_score": 0.0,
     "hvn_price": null,
-    "macd_val": 0.1219,
-    "vol_spike": 0.54,
-    "rsi_val": 56.511652679459935,
-    "macd_hist": 0.0562,
-    "macd_signal": 0.0656,
+    "macd_val": -0.0655,
+    "vol_spike": 0.41,
+    "rsi_val": 51.53723650823281,
+    "macd_hist": 0.11,
+    "macd_signal": -0.1754,
     "rsi_div": false,
     "macd_div": false,
     "ob_quality": null,
@@ -1741,22 +1638,22 @@
     "htf_hh": true,
     "htf_hl": true,
     "avwap_gap": 0.0,
-    "sweep_detected": false,
-    "wick_rejection": true,
+    "sweep_detected": true,
+    "wick_rejection": false,
     "equal_lows": false,
-    "price_gate": 3.5,
+    "price_gate": 3.8500000000000005,
     "price_ok": false,
-    "liq_confirmed": false,
+    "liq_confirmed": true,
     "early_buy_research": false,
     "sv_depth": 0.0
   },
   "RAYA.CA": {
     "ok": true,
-    "price": 6.51,
+    "price": 6.49,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 7.29,
+    "target": 7.27,
     "eq": 6.38,
     "buy_hi": 5.43,
     "sell_lo": 7.32,
@@ -1781,7 +1678,7 @@
         "Price Position",
         0,
         7.0,
-        "Premium Zone @ 6.5 — 5.0% above EQ — SMC setup inactive"
+        "Premium Zone @ 6.5 — 4.2% above EQ — SMC setup inactive"
       ],
       [
         "Liquidity Context",
@@ -1833,7 +1730,7 @@
     "hvn_score": 0.0,
     "hvn_price": null,
     "macd_val": null,
-    "vol_spike": 1.85,
+    "vol_spike": 1.87,
     "rsi_val": null,
     "macd_hist": null,
     "macd_signal": null,
@@ -1853,26 +1750,26 @@
     "early_buy_research": false,
     "sv_depth": 0.0
   },
-  "HELI.CA": {
+  "BTFH.CA": {
     "ok": true,
-    "price": 6.42,
+    "price": 2.19,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 7.19,
-    "eq": 7.25,
-    "buy_hi": 6.18,
-    "sell_lo": 8.31,
-    "avwap": 6.56,
-    "avwap_l": 6.28,
-    "score": 28,
-    "raw_score": 27.869999999999997,
+    "target": 2.45,
+    "eq": 2.6,
+    "buy_hi": 2.21,
+    "sell_lo": 2.98,
+    "avwap": 2.29,
+    "avwap_l": 2.19,
+    "score": 40,
+    "raw_score": 40.21,
     "ctx_label": "",
-    "signal": "Skip",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 3,
+    "signal": "Buy",
+    "tc": "#084298",
+    "tbg": "#cfe2ff",
+    "tbr": "#b6d4fe",
+    "r1": 5,
     "entry_zones": null,
     "pattern": {
       "ok": false,
@@ -1882,15 +1779,15 @@
     "rows": [
       [
         "Price Position",
-        3,
+        5,
         7.0,
-        "Mid-Discount @ 6.4 — 8.0% away from Deep Discount — 3/7.0"
+        "Buy Zone @ 2.2 — 6.8% above Deep Discount floor — 5/7.0"
       ],
       [
         "Liquidity Context",
+        0,
         13.87,
-        13.87,
-        "Sweep & Reverse @ 6.2 — stop hunt confirmed ✓"
+        "No liquidity event detected 🟦 Sweep & Reverse pending — early entry"
       ],
       [
         "Demand Zone (SV+VP)",
@@ -1900,33 +1797,33 @@
       ],
       [
         "Order Block Quality",
-        0,
+        10,
         13.17,
-        "No valid OB found in discount zone (last 40 bars)"
+        "At OB zone 2.2–2.2 [Buy Zone] — quality 78% → 10/13.17"
       ],
       [
         "Higher Timeframe",
         0,
         0.74,
-        "Below MA50 (6.8) [no MA200] | MA50 falling (-0.29) | Partial structure (HH:False, HL:True)"
+        "Below MA50 (2.4) [no MA200] | MA50 falling (-0.13) | Partial structure (HH:False, HL:True)"
       ],
       [
         "Anchored VWAP",
-        3,
+        6,
         7.52,
-        "Below AVWAP 6.6"
+        "Below AVWAP 2.3"
       ],
       [
         "MACD vs Zero",
         8,
         15.76,
-        "MACD below zero (-0.1023), no cross yet — 2/4"
+        "MACD below zero (-0.0793), no cross yet — 2/4"
       ],
       [
         "Divergence",
-        0,
         11.21,
-        "No price LL (lo1=6.1, lo2=6.2) — no divergence"
+        11.21,
+        "STRONG: RSI div (RSI 23.9→30.2 ↑, price ↓) | MACD div (MACD -0.1577→-0.1035 ↑, price ↓)"
       ]
     ],
     "sv_hit": false,
@@ -1935,34 +1832,34 @@
     "hvn_hit": false,
     "hvn_score": 0.0,
     "hvn_price": null,
-    "macd_val": -0.1023,
-    "vol_spike": 0.48,
-    "rsi_val": 44.54276940416554,
-    "macd_hist": 0.0113,
-    "macd_signal": -0.1136,
-    "rsi_div": false,
-    "macd_div": false,
-    "ob_quality": null,
-    "ob_dist": null,
+    "macd_val": -0.0793,
+    "vol_spike": 0.99,
+    "rsi_val": 41.02152487830932,
+    "macd_hist": 0.008,
+    "macd_signal": -0.0873,
+    "rsi_div": true,
+    "macd_div": true,
+    "ob_quality": 0.78,
+    "ob_dist": 0.01,
     "htf_hh": false,
     "htf_hl": true,
-    "avwap_gap": 0.4996,
+    "avwap_gap": 0.9928,
     "sweep_detected": true,
     "wick_rejection": false,
     "equal_lows": false,
     "price_gate": 3.8500000000000005,
-    "price_ok": false,
-    "liq_confirmed": true,
+    "price_ok": true,
+    "liq_confirmed": false,
     "early_buy_research": false,
     "sv_depth": 0.0
   },
   "GBCO.CA": {
     "ok": true,
-    "price": 21.68,
+    "price": 21.62,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 24.28,
+    "target": 24.21,
     "eq": 26.94,
     "buy_hi": 22.71,
     "sell_lo": 31.16,
@@ -1987,7 +1884,7 @@
         "Price Position",
         6,
         7.0,
-        "Buy Zone @ 21.7 — 3.7% above Deep Discount floor — 6/7.0"
+        "Buy Zone @ 21.6 — 3.4% above Deep Discount floor — 6/7.0"
       ],
       [
         "Liquidity Context",
@@ -2023,7 +1920,7 @@
         "MACD vs Zero",
         8,
         15.76,
-        "MACD below zero (-0.7885), no cross yet — 2/4"
+        "MACD below zero (-0.7933), no cross yet — 2/4"
       ],
       [
         "Divergence",
@@ -2038,18 +1935,18 @@
     "hvn_hit": true,
     "hvn_score": 0.81,
     "hvn_price": 22.41,
-    "macd_val": -0.7885,
-    "vol_spike": 0.55,
-    "rsi_val": 36.521608634533244,
-    "macd_hist": 0.2051,
-    "macd_signal": -0.9936,
+    "macd_val": -0.7933,
+    "vol_spike": 0.56,
+    "rsi_val": 36.076844690373505,
+    "macd_hist": 0.2013,
+    "macd_signal": -0.9946,
     "rsi_div": true,
     "macd_div": true,
     "ob_quality": null,
     "ob_dist": null,
     "htf_hh": true,
     "htf_hl": true,
-    "avwap_gap": 1.3694,
+    "avwap_gap": 1.476,
     "sweep_detected": false,
     "wick_rejection": false,
     "equal_lows": false,
@@ -2059,13 +1956,116 @@
     "early_buy_research": false,
     "sv_depth": 0.0
   },
-  "ARCC.CA": {
+  "HELI.CA": {
     "ok": true,
-    "price": 67.07,
+    "price": 6.4,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 75.12,
+    "target": 7.17,
+    "eq": 7.25,
+    "buy_hi": 6.18,
+    "sell_lo": 8.31,
+    "avwap": 6.56,
+    "avwap_l": 6.28,
+    "score": 29,
+    "raw_score": 28.869999999999997,
+    "ctx_label": "",
+    "signal": "Skip",
+    "tc": "#721c24",
+    "tbg": "#f8d7da",
+    "tbr": "#f5c6cb",
+    "r1": 3,
+    "entry_zones": null,
+    "pattern": {
+      "ok": false,
+      "reason": "removed",
+      "label": ""
+    },
+    "rows": [
+      [
+        "Price Position",
+        3,
+        7.0,
+        "Mid-Discount @ 6.4 — 7.3% away from Deep Discount — 3/7.0"
+      ],
+      [
+        "Liquidity Context",
+        13.87,
+        13.87,
+        "Sweep & Reverse @ 6.2 — stop hunt confirmed ✓"
+      ],
+      [
+        "Demand Zone (SV+VP)",
+        0,
+        26.72,
+        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
+      ],
+      [
+        "Order Block Quality",
+        0,
+        13.17,
+        "No valid OB found in discount zone (last 40 bars)"
+      ],
+      [
+        "Higher Timeframe",
+        0,
+        0.74,
+        "Below MA50 (6.8) [no MA200] | MA50 falling (-0.29) | Partial structure (HH:False, HL:True)"
+      ],
+      [
+        "Anchored VWAP",
+        4,
+        7.52,
+        "Below AVWAP 6.6"
+      ],
+      [
+        "MACD vs Zero",
+        8,
+        15.76,
+        "MACD below zero (-0.1039), no cross yet — 2/4"
+      ],
+      [
+        "Divergence",
+        0,
+        11.21,
+        "No price LL (lo1=6.1, lo2=6.2) — no divergence"
+      ]
+    ],
+    "sv_hit": false,
+    "sv_score": 0.0,
+    "sv_price": null,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": -0.1039,
+    "vol_spike": 0.49,
+    "rsi_val": 43.95097840487296,
+    "macd_hist": 0.01,
+    "macd_signal": -0.1139,
+    "rsi_div": false,
+    "macd_div": false,
+    "ob_quality": null,
+    "ob_dist": null,
+    "htf_hh": false,
+    "htf_hl": true,
+    "avwap_gap": 0.5699,
+    "sweep_detected": true,
+    "wick_rejection": false,
+    "equal_lows": false,
+    "price_gate": 3.8500000000000005,
+    "price_ok": false,
+    "liq_confirmed": true,
+    "early_buy_research": false,
+    "sv_depth": 0.0
+  },
+  "ARCC.CA": {
+    "ok": true,
+    "price": 67.2,
+    "last_dt": "2026-12-07",
+    "is_fresh": true,
+    "price_src": "yfinance + TradingView patch",
+    "target": 75.26,
     "eq": 69.93,
     "buy_hi": 61.59,
     "sell_lo": 78.27,
@@ -2090,7 +2090,7 @@
         "Price Position",
         1,
         7.0,
-        "Mid-Discount @ 67.1 — 23.0% away from Deep Discount — 1/7.0"
+        "Mid-Discount @ 67.2 — 23.5% away from Deep Discount — 1/7.0"
       ],
       [
         "Liquidity Context",
@@ -2114,7 +2114,7 @@
         "Higher Timeframe",
         0,
         0.74,
-        "Above MA50 (66.6) [no MA200] ✓ | MA50 falling (-0.74) | Partial structure (HH:False, HL:True)"
+        "Above MA50 (66.7) [no MA200] ✓ | MA50 falling (-0.74) | Partial structure (HH:False, HL:True)"
       ],
       [
         "Anchored VWAP",
@@ -2126,7 +2126,7 @@
         "MACD vs Zero",
         0,
         15.76,
-        "MACD above zero (0.0640) — no score"
+        "MACD above zero (0.0744) — no score"
       ],
       [
         "Divergence",
@@ -2141,11 +2141,11 @@
     "hvn_hit": true,
     "hvn_score": 0.711,
     "hvn_price": 56.31,
-    "macd_val": 0.064,
-    "vol_spike": 1.46,
-    "rsi_val": 49.61031552011096,
-    "macd_hist": 0.0046,
-    "macd_signal": 0.0595,
+    "macd_val": 0.0744,
+    "vol_spike": 1.47,
+    "rsi_val": 50.11215967850657,
+    "macd_hist": 0.0128,
+    "macd_signal": 0.0615,
     "rsi_div": false,
     "macd_div": false,
     "ob_quality": null,
@@ -2162,13 +2162,219 @@
     "early_buy_research": false,
     "sv_depth": 0.0
   },
-  "ISPH.CA": {
+  "ORWE.CA": {
     "ok": true,
-    "price": 10.35,
+    "price": 23.57,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 11.59,
+    "target": 26.4,
+    "eq": 25.81,
+    "buy_hi": 23.28,
+    "sell_lo": 28.33,
+    "avwap": 24.95,
+    "avwap_l": 24.25,
+    "score": 20,
+    "raw_score": 19.52,
+    "ctx_label": "",
+    "signal": "Skip",
+    "tc": "#721c24",
+    "tbg": "#f8d7da",
+    "tbr": "#f5c6cb",
+    "r1": 4,
+    "entry_zones": null,
+    "pattern": {
+      "ok": false,
+      "reason": "removed",
+      "label": ""
+    },
+    "rows": [
+      [
+        "Price Position",
+        4,
+        7.0,
+        "Mid-Discount @ 23.6 — 4.0% away from Deep Discount — 4/7.0"
+      ],
+      [
+        "Liquidity Context",
+        0,
+        13.87,
+        "No liquidity event detected"
+      ],
+      [
+        "Demand Zone (SV+VP)",
+        0,
+        26.72,
+        "HVN only — HVN @ 23.1 — 72% of peak vol — depth 75% into discount | No SV: No Stopping Volume detected in discount zone"
+      ],
+      [
+        "Order Block Quality",
+        0,
+        13.17,
+        "No valid OB found in discount zone (last 40 bars)"
+      ],
+      [
+        "Higher Timeframe",
+        0,
+        0.74,
+        "Below MA50 (25.4) [no MA200] | MA50 falling (-0.58) | Partial structure (HH:False, HL:True)"
+      ],
+      [
+        "Anchored VWAP",
+        7.52,
+        7.52,
+        "At/below AVWAP lower band 24.2"
+      ],
+      [
+        "MACD vs Zero",
+        8,
+        15.76,
+        "MACD below zero (-0.4431), no cross yet — 2/4"
+      ],
+      [
+        "Divergence",
+        0,
+        11.21,
+        "No price LL (lo1=23.0, lo2=23.6) — no divergence"
+      ]
+    ],
+    "sv_hit": false,
+    "sv_score": 0.0,
+    "sv_price": null,
+    "hvn_hit": true,
+    "hvn_score": 0.716,
+    "hvn_price": 23.1,
+    "macd_val": -0.4431,
+    "vol_spike": 1.14,
+    "rsi_val": 35.903886288589575,
+    "macd_hist": -0.0899,
+    "macd_signal": -0.3532,
+    "rsi_div": false,
+    "macd_div": false,
+    "ob_quality": null,
+    "ob_dist": null,
+    "htf_hh": false,
+    "htf_hl": true,
+    "avwap_gap": 1.9625,
+    "sweep_detected": false,
+    "wick_rejection": false,
+    "equal_lows": false,
+    "price_gate": 3.8500000000000005,
+    "price_ok": true,
+    "liq_confirmed": false,
+    "early_buy_research": false,
+    "sv_depth": 0.0
+  },
+  "MCQE.CA": {
+    "ok": true,
+    "price": 175.85,
+    "last_dt": "2026-12-07",
+    "is_fresh": true,
+    "price_src": "yfinance + TradingView patch",
+    "target": 196.95,
+    "eq": 211.95,
+    "buy_hi": 164.38,
+    "sell_lo": 259.51,
+    "avwap": 170.82,
+    "avwap_l": 158.86,
+    "score": 28,
+    "raw_score": 27.869999999999997,
+    "ctx_label": "",
+    "signal": "Skip",
+    "tc": "#721c24",
+    "tbg": "#f8d7da",
+    "tbr": "#f5c6cb",
+    "r1": 3,
+    "entry_zones": null,
+    "pattern": {
+      "ok": false,
+      "reason": "removed",
+      "label": ""
+    },
+    "rows": [
+      [
+        "Price Position",
+        3,
+        7.0,
+        "Mid-Discount @ 175.8 — 8.4% away from Deep Discount — 3/7.0"
+      ],
+      [
+        "Liquidity Context",
+        13.87,
+        13.87,
+        "Sweep & Reverse @ 170.3 — stop hunt confirmed ✓"
+      ],
+      [
+        "Demand Zone (SV+VP)",
+        0,
+        26.72,
+        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
+      ],
+      [
+        "Order Block Quality",
+        3,
+        13.17,
+        "OB zone 148.0–163.1 [Buy Zone] — moderate distance → 3/13.17"
+      ],
+      [
+        "Higher Timeframe",
+        0,
+        0.74,
+        "Below MA50 (177.0) [no MA200] | MA50 falling (-6.44) | Partial structure (HH:False, HL:True)"
+      ],
+      [
+        "Anchored VWAP",
+        0,
+        7.52,
+        "Above AVWAP 170.8"
+      ],
+      [
+        "MACD vs Zero",
+        8,
+        15.76,
+        "MACD below zero (-0.0366), no cross yet — 2/4"
+      ],
+      [
+        "Divergence",
+        0,
+        11.21,
+        "No price LL (lo1=148.0, lo2=168.2) — no divergence"
+      ]
+    ],
+    "sv_hit": false,
+    "sv_score": 0.0,
+    "sv_price": null,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": -0.0366,
+    "vol_spike": 0.73,
+    "rsi_val": 48.299520021462904,
+    "macd_hist": 0.3584,
+    "macd_signal": -0.395,
+    "rsi_div": false,
+    "macd_div": false,
+    "ob_quality": 0.76,
+    "ob_dist": 0.075,
+    "htf_hh": false,
+    "htf_hl": true,
+    "avwap_gap": 0.0,
+    "sweep_detected": true,
+    "wick_rejection": false,
+    "equal_lows": false,
+    "price_gate": 3.5,
+    "price_ok": false,
+    "liq_confirmed": true,
+    "early_buy_research": false,
+    "sv_depth": 0.0
+  },
+  "ISPH.CA": {
+    "ok": true,
+    "price": 10.32,
+    "last_dt": "2026-12-07",
+    "is_fresh": true,
+    "price_src": "yfinance + TradingView patch",
+    "target": 11.56,
     "eq": 11.42,
     "buy_hi": 9.74,
     "sell_lo": 13.1,
@@ -2193,7 +2399,7 @@
         "Price Position",
         3,
         7.0,
-        "Mid-Discount @ 10.3 — 12.7% away from Deep Discount — 3/7.0"
+        "Mid-Discount @ 10.3 — 12.1% away from Deep Discount — 3/7.0"
       ],
       [
         "Liquidity Context",
@@ -2229,7 +2435,7 @@
         "MACD vs Zero",
         8,
         15.76,
-        "MACD below zero (-0.0802), no cross yet — 2/4"
+        "MACD below zero (-0.0826), no cross yet — 2/4"
       ],
       [
         "Divergence",
@@ -2244,11 +2450,11 @@
     "hvn_hit": false,
     "hvn_score": 0.0,
     "hvn_price": null,
-    "macd_val": -0.0802,
-    "vol_spike": 0.42,
-    "rsi_val": 51.32026878165021,
-    "macd_hist": 0.0385,
-    "macd_signal": -0.1187,
+    "macd_val": -0.0826,
+    "vol_spike": 0.43,
+    "rsi_val": 50.6536465267736,
+    "macd_hist": 0.0366,
+    "macd_signal": -0.1192,
     "rsi_div": false,
     "macd_div": false,
     "ob_quality": 0.76,
@@ -2262,229 +2468,23 @@
     "price_gate": 3.8500000000000005,
     "price_ok": false,
     "liq_confirmed": true,
-    "early_buy_research": false,
-    "sv_depth": 0.0
-  },
-  "MCQE.CA": {
-    "ok": true,
-    "price": 176.64,
-    "last_dt": "2026-12-07",
-    "is_fresh": true,
-    "price_src": "yfinance + TradingView patch",
-    "target": 197.84,
-    "eq": 211.95,
-    "buy_hi": 164.38,
-    "sell_lo": 259.51,
-    "avwap": 170.83,
-    "avwap_l": 158.86,
-    "score": 20,
-    "raw_score": 19.869999999999997,
-    "ctx_label": "",
-    "signal": "Skip",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 3,
-    "entry_zones": null,
-    "pattern": {
-      "ok": false,
-      "reason": "removed",
-      "label": ""
-    },
-    "rows": [
-      [
-        "Price Position",
-        3,
-        7.0,
-        "Mid-Discount @ 176.6 — 9.0% away from Deep Discount — 3/7.0"
-      ],
-      [
-        "Liquidity Context",
-        13.87,
-        13.87,
-        "Sweep & Reverse @ 170.3 — stop hunt confirmed ✓"
-      ],
-      [
-        "Demand Zone (SV+VP)",
-        0,
-        26.72,
-        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
-      ],
-      [
-        "Order Block Quality",
-        3,
-        13.17,
-        "OB zone 148.0–163.1 [Buy Zone] — moderate distance → 3/13.17"
-      ],
-      [
-        "Higher Timeframe",
-        0,
-        0.74,
-        "Below MA50 (177.0) [no MA200] | MA50 falling (-6.42) | Partial structure (HH:False, HL:True)"
-      ],
-      [
-        "Anchored VWAP",
-        0,
-        7.52,
-        "Above AVWAP 170.8"
-      ],
-      [
-        "MACD vs Zero",
-        0,
-        15.76,
-        "MACD above zero (0.0264) — no score"
-      ],
-      [
-        "Divergence",
-        0,
-        11.21,
-        "No price LL (lo1=148.0, lo2=168.2) — no divergence"
-      ]
-    ],
-    "sv_hit": false,
-    "sv_score": 0.0,
-    "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": 0.0264,
-    "vol_spike": 0.73,
-    "rsi_val": 49.11599392205174,
-    "macd_hist": 0.4088,
-    "macd_signal": -0.3824,
-    "rsi_div": false,
-    "macd_div": false,
-    "ob_quality": 0.76,
-    "ob_dist": 0.075,
-    "htf_hh": false,
-    "htf_hl": true,
-    "avwap_gap": 0.0,
-    "sweep_detected": true,
-    "wick_rejection": false,
-    "equal_lows": false,
-    "price_gate": 3.5,
-    "price_ok": false,
-    "liq_confirmed": true,
-    "early_buy_research": false,
-    "sv_depth": 0.0
-  },
-  "ORWE.CA": {
-    "ok": true,
-    "price": 23.6,
-    "last_dt": "2026-12-07",
-    "is_fresh": true,
-    "price_src": "yfinance + TradingView patch",
-    "target": 26.43,
-    "eq": 25.81,
-    "buy_hi": 23.28,
-    "sell_lo": 28.33,
-    "avwap": 24.95,
-    "avwap_l": 24.25,
-    "score": 20,
-    "raw_score": 19.52,
-    "ctx_label": "",
-    "signal": "Skip",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 4,
-    "entry_zones": null,
-    "pattern": {
-      "ok": false,
-      "reason": "removed",
-      "label": ""
-    },
-    "rows": [
-      [
-        "Price Position",
-        4,
-        7.0,
-        "Mid-Discount @ 23.6 — 4.4% away from Deep Discount — 4/7.0"
-      ],
-      [
-        "Liquidity Context",
-        0,
-        13.87,
-        "No liquidity event detected"
-      ],
-      [
-        "Demand Zone (SV+VP)",
-        0,
-        26.72,
-        "HVN only — HVN @ 23.1 — 72% of peak vol — depth 75% into discount | No SV: No Stopping Volume detected in discount zone"
-      ],
-      [
-        "Order Block Quality",
-        0,
-        13.17,
-        "No valid OB found in discount zone (last 40 bars)"
-      ],
-      [
-        "Higher Timeframe",
-        0,
-        0.74,
-        "Below MA50 (25.4) [no MA200] | MA50 falling (-0.58) | Partial structure (HH:False, HL:True)"
-      ],
-      [
-        "Anchored VWAP",
-        7.52,
-        7.52,
-        "At/below AVWAP lower band 24.3"
-      ],
-      [
-        "MACD vs Zero",
-        8,
-        15.76,
-        "MACD below zero (-0.4407), no cross yet — 2/4"
-      ],
-      [
-        "Divergence",
-        0,
-        11.21,
-        "No price LL (lo1=23.0, lo2=23.6) — no divergence"
-      ]
-    ],
-    "sv_hit": false,
-    "sv_score": 0.0,
-    "sv_price": null,
-    "hvn_hit": true,
-    "hvn_score": 0.716,
-    "hvn_price": 23.1,
-    "macd_val": -0.4407,
-    "vol_spike": 1.11,
-    "rsi_val": 36.153023209251025,
-    "macd_hist": -0.0879,
-    "macd_signal": -0.3527,
-    "rsi_div": false,
-    "macd_div": false,
-    "ob_quality": null,
-    "ob_dist": null,
-    "htf_hh": false,
-    "htf_hl": true,
-    "avwap_gap": 1.9263,
-    "sweep_detected": false,
-    "wick_rejection": false,
-    "equal_lows": false,
-    "price_gate": 3.8500000000000005,
-    "price_ok": true,
-    "liq_confirmed": false,
     "early_buy_research": false,
     "sv_depth": 0.0
   },
   "RMDA.CA": {
     "ok": true,
-    "price": 5.1,
+    "price": 5.14,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 5.71,
+    "target": 5.76,
     "eq": 5.63,
     "buy_hi": 4.84,
     "sell_lo": 6.43,
     "avwap": 5.27,
     "avwap_l": 5.02,
-    "score": 15,
-    "raw_score": 15,
+    "score": 22,
+    "raw_score": 21.759999999999998,
     "ctx_label": "",
     "signal": "Skip",
     "tc": "#721c24",
@@ -2502,7 +2502,7 @@
         "Price Position",
         3,
         7.0,
-        "Mid-Discount @ 5.1 — 11.4% away from Deep Discount — 3/7.0"
+        "Mid-Discount @ 5.1 — 13.2% away from Deep Discount — 3/7.0"
       ],
       [
         "Liquidity Context",
@@ -2530,15 +2530,15 @@
       ],
       [
         "Anchored VWAP",
-        4,
+        3,
         7.52,
         "Below AVWAP 5.3"
       ],
       [
         "MACD vs Zero",
-        8,
         15.76,
-        "MACD below zero (-0.0588), no cross yet — 2/4"
+        15.76,
+        "Bullish crossover BELOW zero (-0.0556) — 4/4"
       ],
       [
         "Divergence",
@@ -2553,121 +2553,18 @@
     "hvn_hit": false,
     "hvn_score": 0.0,
     "hvn_price": null,
-    "macd_val": -0.0588,
-    "vol_spike": 0.8,
-    "rsi_val": 45.410863224298296,
-    "macd_hist": -0.0004,
-    "macd_signal": -0.0584,
+    "macd_val": -0.0556,
+    "vol_spike": 0.84,
+    "rsi_val": 47.37120368734187,
+    "macd_hist": 0.0022,
+    "macd_signal": -0.0578,
     "rsi_div": false,
     "macd_div": false,
     "ob_quality": null,
     "ob_dist": null,
     "htf_hh": false,
     "htf_hl": true,
-    "avwap_gap": 0.6769,
-    "sweep_detected": false,
-    "wick_rejection": false,
-    "equal_lows": false,
-    "price_gate": 3.8500000000000005,
-    "price_ok": false,
-    "liq_confirmed": false,
-    "early_buy_research": false,
-    "sv_depth": 0.0
-  },
-  "CCAP.CA": {
-    "ok": true,
-    "price": 5.74,
-    "last_dt": "2026-12-07",
-    "is_fresh": true,
-    "price_src": "yfinance + TradingView patch",
-    "target": 6.43,
-    "eq": 6.3,
-    "buy_hi": 5.59,
-    "sell_lo": 7.01,
-    "avwap": 5.73,
-    "avwap_l": 5.65,
-    "score": 17,
-    "raw_score": 17,
-    "ctx_label": "",
-    "signal": "Skip",
-    "tc": "#721c24",
-    "tbg": "#f8d7da",
-    "tbr": "#f5c6cb",
-    "r1": 3,
-    "entry_zones": null,
-    "pattern": {
-      "ok": false,
-      "reason": "removed",
-      "label": ""
-    },
-    "rows": [
-      [
-        "Price Position",
-        3,
-        7.0,
-        "Mid-Discount @ 5.7 — 7.5% away from Deep Discount — 3/7.0"
-      ],
-      [
-        "Liquidity Context",
-        0,
-        13.87,
-        "No liquidity event detected"
-      ],
-      [
-        "Demand Zone (SV+VP)",
-        0,
-        26.72,
-        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
-      ],
-      [
-        "Order Block Quality",
-        0,
-        13.17,
-        "No valid OB found in discount zone (last 40 bars)"
-      ],
-      [
-        "Higher Timeframe",
-        0,
-        0.74,
-        "Below MA50 (6.1) [no MA200] | MA50 falling (-0.24) | No HH/HL — downtrend structure"
-      ],
-      [
-        "Anchored VWAP",
-        0,
-        7.52,
-        "Above AVWAP 5.7"
-      ],
-      [
-        "MACD vs Zero",
-        8,
-        15.76,
-        "MACD below zero (-0.1064), no cross yet — 2/4"
-      ],
-      [
-        "Divergence",
-        6,
-        11.21,
-        "MACD div (MACD -0.1633→-0.1509 ↑, price ↓)"
-      ]
-    ],
-    "sv_hit": false,
-    "sv_score": 0.0,
-    "sv_price": null,
-    "hvn_hit": false,
-    "hvn_score": 0.0,
-    "hvn_price": null,
-    "macd_val": -0.1064,
-    "vol_spike": 0.42,
-    "rsi_val": 45.09568074030041,
-    "macd_hist": 0.0081,
-    "macd_signal": -0.1144,
-    "rsi_div": false,
-    "macd_div": true,
-    "ob_quality": null,
-    "ob_dist": null,
-    "htf_hh": false,
-    "htf_hl": false,
-    "avwap_gap": 0.0,
+    "avwap_gap": 0.5144,
     "sweep_detected": false,
     "wick_rejection": false,
     "equal_lows": false,
@@ -2679,18 +2576,18 @@
   },
   "OIH.CA": {
     "ok": true,
-    "price": 1.57,
+    "price": 1.58,
     "last_dt": "2026-12-07",
     "is_fresh": true,
     "price_src": "yfinance + TradingView patch",
-    "target": 1.76,
+    "target": 1.77,
     "eq": 1.83,
     "buy_hi": 1.57,
     "sell_lo": 2.08,
-    "avwap": 1.57,
+    "avwap": 1.58,
     "avwap_l": 1.55,
-    "score": 24,
-    "raw_score": 24.21,
+    "score": 23,
+    "raw_score": 23.21,
     "ctx_label": "",
     "signal": "Skip",
     "tc": "#721c24",
@@ -2708,7 +2605,7 @@
         "Price Position",
         4,
         7.0,
-        "Mid-Discount @ 1.6 — 0.1% away from Deep Discount — 4/7.0"
+        "Mid-Discount @ 1.6 — 1.4% away from Deep Discount — 4/7.0"
       ],
       [
         "Liquidity Context",
@@ -2736,15 +2633,15 @@
       ],
       [
         "Anchored VWAP",
-        1,
+        0,
         7.52,
-        "Below AVWAP 1.6"
+        "Above AVWAP 1.6"
       ],
       [
         "MACD vs Zero",
         8,
         15.76,
-        "MACD below zero (-0.0451), no cross yet — 2/4"
+        "MACD below zero (-0.0443), no cross yet — 2/4"
       ],
       [
         "Divergence",
@@ -2759,23 +2656,126 @@
     "hvn_hit": true,
     "hvn_score": 0.899,
     "hvn_price": 1.49,
-    "macd_val": -0.0451,
+    "macd_val": -0.0443,
     "vol_spike": 0.53,
-    "rsi_val": 41.83531977948323,
-    "macd_hist": 0.0031,
-    "macd_signal": -0.0483,
+    "rsi_val": 43.04352187020982,
+    "macd_hist": 0.0038,
+    "macd_signal": -0.0481,
     "rsi_div": true,
     "macd_div": true,
     "ob_quality": null,
     "ob_dist": null,
     "htf_hh": false,
     "htf_hl": false,
-    "avwap_gap": 0.1798,
+    "avwap_gap": 0.0,
     "sweep_detected": false,
     "wick_rejection": false,
     "equal_lows": false,
     "price_gate": 3.5,
     "price_ok": true,
+    "liq_confirmed": false,
+    "early_buy_research": false,
+    "sv_depth": 0.0
+  },
+  "CCAP.CA": {
+    "ok": true,
+    "price": 5.72,
+    "last_dt": "2026-12-07",
+    "is_fresh": true,
+    "price_src": "yfinance + TradingView patch",
+    "target": 6.41,
+    "eq": 6.3,
+    "buy_hi": 5.59,
+    "sell_lo": 7.01,
+    "avwap": 5.73,
+    "avwap_l": 5.65,
+    "score": 18,
+    "raw_score": 18,
+    "ctx_label": "",
+    "signal": "Skip",
+    "tc": "#721c24",
+    "tbg": "#f8d7da",
+    "tbr": "#f5c6cb",
+    "r1": 3,
+    "entry_zones": null,
+    "pattern": {
+      "ok": false,
+      "reason": "removed",
+      "label": ""
+    },
+    "rows": [
+      [
+        "Price Position",
+        3,
+        7.0,
+        "Mid-Discount @ 5.7 — 6.6% away from Deep Discount — 3/7.0"
+      ],
+      [
+        "Liquidity Context",
+        0,
+        13.87,
+        "No liquidity event detected"
+      ],
+      [
+        "Demand Zone (SV+VP)",
+        0,
+        26.72,
+        "No demand confluence — SV: No Stopping Volume detected in discount zone | VP: No HVN in discount zone"
+      ],
+      [
+        "Order Block Quality",
+        0,
+        13.17,
+        "No valid OB found in discount zone (last 40 bars)"
+      ],
+      [
+        "Higher Timeframe",
+        0,
+        0.74,
+        "Below MA50 (6.1) [no MA200] | MA50 falling (-0.24) | No HH/HL — downtrend structure"
+      ],
+      [
+        "Anchored VWAP",
+        1,
+        7.52,
+        "Below AVWAP 5.7"
+      ],
+      [
+        "MACD vs Zero",
+        8,
+        15.76,
+        "MACD below zero (-0.1079), no cross yet — 2/4"
+      ],
+      [
+        "Divergence",
+        6,
+        11.21,
+        "MACD div (MACD -0.1633→-0.1509 ↑, price ↓)"
+      ]
+    ],
+    "sv_hit": false,
+    "sv_score": 0.0,
+    "sv_price": null,
+    "hvn_hit": false,
+    "hvn_score": 0.0,
+    "hvn_price": null,
+    "macd_val": -0.1079,
+    "vol_spike": 0.44,
+    "rsi_val": 44.33361635703165,
+    "macd_hist": 0.0068,
+    "macd_signal": -0.1148,
+    "rsi_div": false,
+    "macd_div": true,
+    "ob_quality": null,
+    "ob_dist": null,
+    "htf_hh": false,
+    "htf_hl": false,
+    "avwap_gap": 0.1228,
+    "sweep_detected": false,
+    "wick_rejection": false,
+    "equal_lows": false,
+    "price_gate": 3.8500000000000005,
+    "price_ok": false,
     "liq_confirmed": false,
     "early_buy_research": false,
     "sv_depth": 0.0

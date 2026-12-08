@@ -88,7 +88,9 @@ if snap_path.exists():
         score  = float(row.get("expected_reward_score") or 0)
         cp     = float(row.get("current_price") or 0)
         ep     = float(row.get("constitutional_entry_price") or 0)
-        if ticker and is_constitutional_buy(r2, score, cp, ep):
+        if ticker and is_constitutional_buy(
+            r2, score, cp, ep, entry_date=row.get("event_date") or None
+        ):
             buy_tickers.append(ticker)
 
     # Every ticker in new_events_today must have come from gate-positive data.

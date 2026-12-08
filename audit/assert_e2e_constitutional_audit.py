@@ -197,7 +197,8 @@ def main() -> int:
             replayed = evaluate(
                 ticker=ticker, r2=snap_r2, score=snap_score,
                 current_price=snap_cp, entry_price=ep_for_replay,
-                event_type=snap_et, generated_at=snap_d.get("generated_at", ""),
+                event_type=snap_et, event_date=snap_d.get("event_date", ""),
+                generated_at=snap_d.get("generated_at", ""),
             )
             _record("C-06", replayed.eligible == snap_elig,
                     f"{ticker}: replayed.eligible={replayed.eligible} snap.eligible={snap_elig}")
@@ -264,7 +265,11 @@ def main() -> int:
         pres_gate_pass = False
         if not in_pres_eligible_section and pres_ticker_in_snapshot:
             try:
-                pres_gate_pass = is_constitutional_buy(p_r2, p_sc, snap_cp, p_ep)
+                pres_gate_pass = is_constitutional_buy(
+                    p_r2, p_sc, snap_cp, p_ep,
+                    entry_date=snap_d.get("event_date") or None,
+                    as_of=str(snap_d.get("generated_at") or "")[:10] or None,
+                )
                 if pres_gate_pass:
                     in_pres_eligible_section = True
             except Exception:

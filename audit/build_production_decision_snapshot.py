@@ -29,7 +29,11 @@ from pathlib import Path
 BASE = Path(__file__).parent.parent
 sys.path.insert(0, str(BASE))
 
-from constitutional_gate import evaluate, is_constitutional_buy, CONST_R2_MIN, CONST_SCORE_MIN
+from constitutional_gate import (
+    evaluate, is_constitutional_buy, CONST_R2_MIN, CONST_SCORE_MIN,
+    entry_reference_state,
+    CONST_ENTRY_MAX_AGE_SESSIONS, CONST_ENTRY_MAX_DISTANCE_BELOW_PCT,
+)
 from scan_context import build_lineage, read_scan_context, compute_producer_version
 
 _SNAP_DB     = BASE / "universe_snapshot.db"
@@ -166,7 +170,8 @@ def _sync_eligible_to_timeline(decisions: list[dict]) -> None:
             print(f"  Timeline sync: already persisted for {eligible_in}")
 
 
-def _build_rules_evaluated(r2: float, score: float, cp: float, ep: float) -> list[dict]:
+def _build_rules_evaluated(r2: float, score: float, cp: float, ep: float,
+                           entry_date: str = "") -> list[dict]:
     """
     Build per-rule audit trail decomposing the three gate conditions.
     This is provenance data only — the authoritative eligibility result
@@ -174,6 +179,7 @@ def _build_rules_evaluated(r2: float, score: float, cp: float, ep: float) -> lis
     """
     price_gate_pass = (ep <= 0) or (cp <= ep)
     pct_vs_entry = round((cp - ep) / ep * 100, 4) if ep > 0 else None
+    reference = entry_reference_state(entry_date, ep, cp)
 
     return [
         {
@@ -199,6 +205,18 @@ def _build_rules_evaluated(r2: float, score: float, cp: float, ep: float) -> lis
             "pct_vs_entry":  pct_vs_entry,
             "pass":          price_gate_pass,
             "note":          "gate passes when entry_price <= 0 (entry zone not yet established)",
+        },
+        {
+            "rule":                    "reference_live",
+            "name":                    "Entry Reference Still Live",
+            "expression":              "age <= CONST_ENTRY_MAX_AGE_SESSIONS and distance below <= CONST_ENTRY_MAX_DISTANCE_BELOW_PCT",
+            "event_date":              entry_date,
+            "entry_age_sessions":      reference.age_sessions,
+            "max_age_sessions":        CONST_ENTRY_MAX_AGE_SESSIONS,
+            "max_distance_below_pct":  CONST_ENTRY_MAX_DISTANCE_BELOW_PCT,
+            "pct_vs_entry":            pct_vs_entry,
+            "pass":                    reference.live,
+            "note":                    reference.reason,
         },
     ]
 
@@ -235,7 +253,9 @@ def build_production_decision_snapshot() -> dict:
         cp     = float(r.get("current_price") or 0)
         ep     = float(r.get("constitutional_entry_price") or 0)
 
-        eligible = is_constitutional_buy(r2, score, cp, ep)
+        eligible = is_constitutional_buy(
+            r2, score, cp, ep, entry_date=r.get("event_date") or None
+        )
         if not eligible:
             event_type = "NONE"
         elif ticker in tl_etype_map:
@@ -253,6 +273,7 @@ def build_production_decision_snapshot() -> dict:
             entry_price=ep,
             event_type=event_type,
             sector=sectors.get(ticker, ""),
+            event_date=r.get("event_date") or "",
             return_pct=float(r.get("return_pct") or 0),
             status=r.get("status", ""),
             generated_at=gen_at,
@@ -266,7 +287,9 @@ def build_production_decision_snapshot() -> dict:
         d["producer_version"]     = producer_ver
         d["git_commit"]           = git_commit
         d["workflow_run"]         = workflow
-        d["rules_evaluated"]      = _build_rules_evaluated(r2, score, cp, ep)
+        d["rules_evaluated"]      = _build_rules_evaluated(
+            r2, score, cp, ep, entry_date=r.get("event_date") or ""
+        )
 
         decisions.append(d)
 

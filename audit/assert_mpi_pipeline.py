@@ -223,10 +223,13 @@ def _check_upsert_idempotency(today_str: str) -> tuple[bool | None, str]:
 
 
 def _check_consumers_use_renderer_not_recompute() -> tuple[bool | None, str]:
+    # The dashboard is the only consumer that must show the behaviour block.
+    # The email renderer was retired on 2026-12-08, and the Telegram brief is
+    # three compact one-line sections by the owner's request, so a per-ticker
+    # behaviour line would break the format he asked for. The data itself is
+    # untouched and stays visible on the dashboard.
     consumers = {
         "dashboard.py": BASE / "dashboard.py",
-        "egx_email.py": BASE / "egx_email.py",
-        "telegram.py":  BASE / "telegram.py",
     }
     violations    = []
     not_connected = []

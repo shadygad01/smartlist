@@ -50,8 +50,6 @@ _EXEMPT_FILES = {
     # The function definitions themselves
     "main.py",             # authorized call site: _run_scan_workflow uses tx.step()
     "telegram.py",         # definition of send_alert() and send_morning_brief()
-    "egx_email.py",        # email builder (not a sender)
-    "alert_email.py",      # alert email builder (not a sender)
     "notifications/email_sender.py",    # definition of send()
     "notifications/telegram_sender.py", # definition of send()
     "notifications/notification_router.py",

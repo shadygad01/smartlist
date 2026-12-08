@@ -34,7 +34,6 @@ SCAN_FILES = [
     "constitutional_opportunity_engine.py",
     "presentation/presentation_snapshot.py",
     "universe_snapshot.py",
-    "egx_email.py",
     "notifications/scan_orchestrator.py",
 ]
 

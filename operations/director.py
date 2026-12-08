@@ -151,26 +151,6 @@ class OperationsDirector:
         )
         return report
 
-    def run_morning_report(self, market_date: str | None = None) -> bool:
-        """Build + send morning email + Telegram."""
-        from .heartbeat import record_email
-        from .incident  import open_incident, close_by_type
-        from .sla       import record_event
-        from .recovery  import rebuild_presentation_snapshot, send_morning_email
-
-        market_date = market_date or today_iso()
-        _log(f"Running morning report for {market_date}")
-
-        ok = rebuild_presentation_snapshot() and send_morning_email()
-        if ok:
-            record_email(market_date)
-            close_by_type("MISSED_MORNING_REPORT", "morning report sent")
-            record_event("morning_report", True, market_date)
-        else:
-            open_incident("MISSED_MORNING_REPORT", f"morning report failed for {market_date}")
-            record_event("morning_report", False, market_date)
-        return ok
-
     def status_summary(self) -> dict:
         from .heartbeat import read_heartbeat
         from .incident  import list_open_incidents, incident_summary

@@ -91,7 +91,6 @@ SECTORS = {
     "CCAP.CA": "Financial Services",
 }
 
-EMAIL = os.getenv("REPORT_EMAIL_TO") or os.getenv("EMAIL_USER", "")
 
 # Stock quality tiers — used as position sizing multipliers when live sample < 30 per symbol.
 # WARNING (Independent Audit 2026-06): Spearman rho = 0.03 between halves — rankings are

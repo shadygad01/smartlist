@@ -225,7 +225,6 @@ def _check_upsert_idempotency(today_str: str) -> tuple[bool | None, str]:
 def _check_consumers_use_renderer_not_recompute() -> tuple[bool | None, str]:
     consumers = {
         "dashboard.py": BASE / "dashboard.py",
-        "egx_email.py": BASE / "egx_email.py",
         "telegram.py":  BASE / "telegram.py",
     }
     violations    = []

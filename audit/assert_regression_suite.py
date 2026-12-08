@@ -74,7 +74,7 @@ _BUF = re.compile(r"(entry_price|entry|ep)\s*\*\s*1\.0[0-9]\b")
 _ELIG_FILES = [
     "main.py", "dashboard.py",
     "constitutional_timeline_engine.py", "constitutional_opportunity_engine.py",
-    "presentation/presentation_snapshot.py", "egx_email.py",
+    "presentation/presentation_snapshot.py",
     "notifications/scan_orchestrator.py",
 ]
 for _rel in _ELIG_FILES:
@@ -273,7 +273,6 @@ for _fp in sorted(BASE.glob("**/*.py")):
 # They may call is_constitutional_buy() but must NOT inline threshold comparisons
 # in executable code (comments documenting the gate are allowed).
 _RENDERER_FILES = [
-    "egx_email.py",
     "notifications/scan_orchestrator.py",
     "presentation/presentation_snapshot.py",
 ]

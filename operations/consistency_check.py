@@ -32,16 +32,11 @@ def run_checks() -> dict:
     market_status  = snap.market_status
     last_scan      = snap.last_scan_ts
 
-    # ── 1. Email near count ───────────────────────────────────────────────────
-    from egx_email import build_email
-    html = build_email(snap)
-    # Count how many ticker rows appear in the near entry section
-    # The section title contains the count explicitly: "NEAR CONSTITUTIONAL ENTRY (N tickers)"
+    # The email channel was removed on the owner's decision (2026-12-08), so the
+    # cross-channel checks below cover the dashboard and Telegram only.
     import re
-    email_near_match = re.search(r'NEAR CONSTITUTIONAL ENTRY \((\d+) tickers\)', html)
-    email_near_count = int(email_near_match.group(1)) if email_near_match else 0
 
-    # ── 2. Dashboard near count ───────────────────────────────────────────────
+    # ── 1. Dashboard near count ───────────────────────────────────────────────
     # Pass the same `snap` used for the email/Telegram checks below — building a
     # second, independent snapshot here previously let live-data drift between
     # the two builds surface as a false-positive "near count mismatch".
@@ -58,14 +53,14 @@ def run_checks() -> dict:
     )
     dash_near_count = int(dash_near_match.group(1)) if dash_near_match else 0
 
-    # ── 3. Telegram near count ────────────────────────────────────────────────
+    # ── 2. Telegram near count ────────────────────────────────────────────────
     from telegram import build_morning_brief
     from time_authority import today_iso
     tg_text = build_morning_brief(snap, today_iso())
     tg_near_match = re.search(r'APPROACHING \((\d+) total', tg_text)
     tg_near_count = int(tg_near_match.group(1)) if tg_near_match else 0
 
-    # ── 4. public_status.json market_status ─────────────────────────────────
+    # ── 3. public_status.json market_status ─────────────────────────────────
     pub_path = BASE / "operations" / "public_status.json"
     pub_market = None
     if pub_path.exists():
@@ -75,7 +70,7 @@ def run_checks() -> dict:
         except Exception:
             pass
 
-    # ── 5. Market status: must derive from time_authority, not scan state ────
+    # ── 4. Market status: must derive from time_authority, not scan state ────
     ta_market = market_state()  # canonical
     expected_status_str = {
         "OPEN": "OPEN",
@@ -92,26 +87,13 @@ def run_checks() -> dict:
     for entry in snap.approaching_entries:
         ticker  = entry["ticker"]
         snap_px = entry["current_price"]
-        # Email: current price appears as first number in the ticker's row,
-        # before "EGP" (which marks entry price, not current)
-        email_row_match = re.search(
-            rf'>{re.escape(ticker)}<.*?<td[^>]*>({re.escape(f"{snap_px:.2f}")}|(\d+\.\d+))<',
-            html, re.DOTALL
-        )
-        # Simpler: verify price string appears in email HTML
         px_str = f"{snap_px:.2f}"
-        if px_str not in html:
-            price_mismatches.append(f"{ticker}: current_price {px_str} not found in email HTML")
         if px_str not in dash_html:
             price_mismatches.append(f"{ticker}: current_price {px_str} not found in dashboard HTML")
 
     # ── Assertions ─────────────────────────────────────────────────────────────
     errors = []
 
-    if email_near_count != near_count:
-        errors.append(
-            f"Near count mismatch: snapshot={near_count} email={email_near_count}"
-        )
     if dash_near_count != near_count:
         errors.append(
             f"Near count mismatch: snapshot={near_count} dashboard={dash_near_count}"
@@ -134,7 +116,6 @@ def run_checks() -> dict:
 
     results = {
         "near_count_snapshot": near_count,
-        "near_count_email":    email_near_count,
         "near_count_dashboard": dash_near_count,
         "near_count_telegram": tg_near_count,
         "market_status_snapshot": snap.market_status,

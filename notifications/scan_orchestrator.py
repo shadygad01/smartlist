@@ -348,7 +348,7 @@ class ScanOrchestrator:
                 monitor_reinforcement, load_previous_results,
             )
             load_previous_results()
-            _, results, _ = build_report(holiday_mode=False)
+            results, _ = build_report(holiday_mode=False)
             cur_prices = _collect_current_prices(results)
             monitor_positions(cur_prices)
             monitor_reinforcement(cur_prices, results)

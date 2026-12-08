@@ -28,7 +28,6 @@ from daily_tracker import run_all as tracker_run_all
 from research_report import maybe_run_weekly_report
 from datetime import datetime, timedelta, date
 from zoneinfo import ZoneInfo
-from notifications.email_sender import send as _send_email_raw
 from constitutional_gate import is_constitutional_buy
 from notifications.notification_router import (
     route as _tg_route,
@@ -129,7 +128,6 @@ SECTORS = {
     "CCAP.CA": "Financial Services",
 }
 
-EMAIL = os.getenv("REPORT_EMAIL_TO") or os.getenv("EMAIL_USER", "")
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
@@ -1185,9 +1183,9 @@ def _target_box_html(symbol, r, positions):
     )
 
 def build_report(holiday_mode=False, last_trading=None, _cached_results=None):
-    """Build and return (html, results, snap) for the daily report; runs analyze() for all stocks."""
-    # V2 runtime — email rendered by egx_email.py from PresentationSnapshot only
-    from egx_email import build_email
+    """Build and return (results, snap) for the daily report; runs analyze() for all stocks."""
+    # No email is rendered: the owner dropped the email step on 2026-12-08 and the
+    # daily brief is delivered over Telegram only.
     from presentation.presentation_snapshot import build_presentation_snapshot
 
     # Still run analyze() to keep results for change detection / real-time alerts
@@ -1242,8 +1240,7 @@ def build_report(holiday_mode=False, last_trading=None, _cached_results=None):
     except Exception as _mpi_err:
         print(f"  [MPI] non-fatal: {_mpi_err}")
 
-    html = build_email(snap)
-    return html, results, snap
+    return results, snap
 
 
 def _build_report_v1(holiday_mode=False, last_trading=None, _cached_results=None):
@@ -1452,44 +1449,6 @@ def _build_report_v1(holiday_mode=False, last_trading=None, _cached_results=None
 def _build_ranking_block_legacy():
     """Stub retained for import compatibility; no longer called by build_report."""
     pass
-
-# =========================================
-# EMAIL
-# =========================================
-
-def send_email(html, subject_suffix=""):
-    """Send HTML email with today's Cairo date in the subject, plus optional suffix."""
-    date_str = now_cairo().strftime("%Y-%m-%d")
-    subject  = f"{EMAIL_HEADER_TITLE} · {date_str}{subject_suffix}"
-    return _send_email_raw(subject=subject, html=html, to=EMAIL)
-
-
-class EmailDeliveryError(RuntimeError):
-    """Raised when the morning email could not be delivered over SMTP."""
-
-
-def email_failure_reason() -> str:
-    """Return the last SMTP error recorded by the sender, or a fallback string."""
-    try:
-        from notifications.email_sender import get_last_error
-        return get_last_error() or "unknown SMTP error"
-    except Exception:
-        return "unknown SMTP error"
-
-
-def alert_email_delivery_failure() -> None:
-    """Alert over Telegram so a dead email path is visible outside GitHub."""
-    msg = (
-        "⚠️ *EMAIL DELIVERY FAILED*\n"
-        "The morning brief was NOT emailed.\n"
-        f"Reason: `{email_failure_reason()}`\n"
-        "Telegram delivery still works. Check EMAIL_PASS and the run log."
-    )
-    try:
-        from notifications import telegram_sender
-        telegram_sender.send(msg, subject="EMAIL_FAILED:", parse_mode="Markdown")
-    except Exception as _e:
-        print(f"⚠️  [WARN] email-failure alert could not be sent: {_e}")
 
 # =========================================
 # TELEGRAM ALERTS
@@ -1923,7 +1882,7 @@ def backfill_pattern_scores():
     pass  # pattern_engine removed 2026-06-21
 
 
-def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=None):
+def _run_scan_workflow(holiday_mode, last_trading, morning_mid=None):
     """
     Shared workflow for daily and manual scans.
 
@@ -1932,16 +1891,16 @@ def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=Non
         PERSIST   — write all DBs/JSON + timeline registration (signal state FIRST)
         VALIDATE  — lightweight inline consistency check
         COMMIT    — mark morning delivery as sent
-        NOTIFY    — send email + Telegram (irreversible; only reached after all PERSIST)
+        NOTIFY    — send the Telegram brief (irreversible; only reached after all PERSIST)
         PUBLISH   — research/learning ops (best-effort, non-critical)
 
     Architectural guarantee:
-        Email and Telegram cannot fire until constitutional_opportunity_events.db and
+        Telegram cannot fire until constitutional_opportunity_events.db and
         signal_state_current have been written successfully. Any failure in PERSIST
         aborts the transaction before NOTIFY is reached — preventing the
-        "email sent but timeline missing" class of partial execution.
+        "alert sent but timeline missing" class of partial execution.
     """
-    from notifications.morning_guard import html_hash, snap_hash, record_morning_done
+    from notifications.morning_guard import snap_hash, record_morning_done
     from production.transaction import ProductionTransaction, Phase
     from constitutional_timeline_engine import register_alert_events
 
@@ -1957,7 +1916,7 @@ def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=Non
 
     # ── DECISION ───────────────────────────────────────────────────────────────
     backfill_pattern_scores()
-    html, results, snap = tx.step(
+    results, snap = tx.step(
         Phase.DECISION, "build_report",
         build_report, holiday_mode=holiday_mode, last_trading=last_trading,
     )
@@ -2056,20 +2015,15 @@ def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=Non
             tx.step(
                 Phase.COMMIT, "record_morning_done",
                 record_morning_done, morning_mid, "sending",
-                build_hash=html_hash(html), snapshot_hash=snap_hash(snap),
+                build_hash=snap_hash(snap), snapshot_hash=snap_hash(snap),
             )
         except Exception:
             pass  # morning log failure does not abort notification
     tx.complete(Phase.COMMIT)
 
     # ── NOTIFY (only reachable after PERSIST + VALIDATE + COMMIT) ──────────────
-    email_ok = False
-    try:
-        email_ok = bool(tx.step(
-            Phase.NOTIFY, "send_email", send_email, html, subject_suffix=email_suffix,
-        ))
-    except Exception as _email_err:
-        print(f"⚠️  [WARN] send_email raised: {_email_err}")
+    # Telegram is the only delivery channel: the email step was removed on the
+    # owner's decision (2026-12-08), so nothing on this path can attempt SMTP.
     tx.step(Phase.NOTIFY, "send_telegram", send_telegram_alerts, results, snap=snap)
     if changes:
         try:
@@ -2081,21 +2035,16 @@ def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=Non
     tx.complete(Phase.NOTIFY)
 
     # ── DELIVERY VERDICT ───────────────────────────────────────────────────────
-    # A green run must never hide a dead email path. When the SMTP send fails,
-    # the day is recorded as 'email_failed' (so is_morning_sent() lets a retry
-    # through) and the run is failed after PUBLISH instead of exiting 0.
+    # Telegram is the only channel, so reaching this point means the brief was
+    # handed to the router; record the day as sent so the guard blocks a re-send.
     if morning_mid:
         try:
             record_morning_done(
-                morning_mid,
-                "sent" if email_ok else "email_failed",
-                build_hash=html_hash(html), snapshot_hash=snap_hash(snap),
+                morning_mid, "sent",
+                build_hash=snap_hash(snap), snapshot_hash=snap_hash(snap),
             )
         except Exception as _md_err:
             print(f"⚠️  [WARN] morning_delivery status update failed: {_md_err}")
-    if not email_ok:
-        print(f"❌ EMAIL DELIVERY FAILED — {email_failure_reason()}")
-        alert_email_delivery_failure()
 
     # ── PUBLISH (best-effort research + learning) ──────────────────────────────
     for s in STOCKS:
@@ -2133,12 +2082,6 @@ def _run_scan_workflow(holiday_mode, last_trading, email_suffix, morning_mid=Non
         print(f"  [DiscountReversal] skipped: {_dre_err}")
 
     tx.complete(Phase.PUBLISH)
-
-    # Fail the run (non-zero exit) so a dead email path can never sit green.
-    if not email_ok:
-        raise EmailDeliveryError(
-            f"morning email not delivered: {email_failure_reason()}"
-        )
 
 
 def run_discount_scan(results: dict = None) -> list:
@@ -2284,7 +2227,7 @@ def _ensure_backfill():
 
 
 def daily_scan():
-    """Run the scheduled morning scan with idempotency guard; sends email and Telegram on EGX trading days."""
+    """Run the scheduled morning scan with idempotency guard; sends the Telegram brief on EGX trading days."""
     from notifications.morning_guard import is_morning_sent, record_morning_start
     date_str = today_cairo().isoformat()
 
@@ -2296,14 +2239,12 @@ def daily_scan():
     print(f"\n📅 Daily scan started at {fmt_cairo()} [id={morning_mid[:8]}]")
     _ensure_backfill()
     if is_egx_trading_day(today_cairo()):
-        _run_scan_workflow(holiday_mode=False, last_trading=None, email_suffix="",
-                          morning_mid=morning_mid)
+        _run_scan_workflow(holiday_mode=False, last_trading=None, morning_mid=morning_mid)
     else:
         last_td = most_recent_trading_day(today_cairo())
         _run_scan_workflow(
             holiday_mode=True,
             last_trading=str(last_td),
-            email_suffix=f" (Holiday — Last Session: {last_td})",
             morning_mid=morning_mid,
         )
     print("\n✅ Daily scan completed!")
@@ -2329,10 +2270,10 @@ def _warn_stale_unnotified() -> None:
 
 
 def continuous_scan():
-    """Run intraday scan for signal changes, send Telegram/email alerts for new constitutional events."""
+    """Run intraday scan for signal changes and send Telegram alerts for new constitutional events."""
     print(f"\n🔄 Continuous scan at {fmt_cairo()}")
     _warn_stale_unnotified()
-    html, current_results, snap = build_report(holiday_mode=False)
+    current_results, snap = build_report(holiday_mode=False)
 
     # Register any new constitutional timeline events from today's candidate_pool
     try:
@@ -2451,16 +2392,14 @@ def continuous_scan():
 
 
 def manual_scan():
-    """Manually trigger the full scan+email workflow, handling holiday mode automatically."""
+    """Manually trigger the full scan workflow, handling holiday mode automatically."""
     print(f"\n🔄 Manual scan at {fmt_cairo()}")
     _ensure_backfill()
     holiday = not is_egx_trading_day(today_cairo())
     last_td = most_recent_trading_day(today_cairo()) if holiday else None
-    suffix = f" — Manual Scan{' (Holiday)' if holiday else ''}"
     _run_scan_workflow(
         holiday_mode=holiday,
         last_trading=str(last_td) if last_td else None,
-        email_suffix=suffix,
     )
     print("\n✅ Manual scan completed!")
 
@@ -2729,52 +2668,12 @@ def detect_signal_changes(snap) -> list[dict]:
     return new_events
 
 
-def send_change_email(changed_events):
-    """Send one alert email per constitutional event via alert_email.build_alert_email()."""
-    if not changed_events:
-        return
-
-    from alert_email import build_alert_email
-    from notifications.signal_state_store import has_notified_today, STATE_CONST_BUY
-
-    try:
-        _event_date = today_cairo().isoformat()
-    except Exception:
-        from datetime import date as _d
-        _event_date = _d.today().isoformat()
-
-    sent = 0
-    for event in changed_events:
-        # Handle legacy format (has 'stock' key instead of 'ticker')
-        if "stock" in event and "ticker" not in event:
-            sig = event.get("to", "Buy")
-            event = {
-                "ticker":        event["stock"],
-                "event_type":    "FIRST_BUY" if sig == "Buy" else "RE_ACCUMULATION",
-                "constitutional_entry_price": event.get("target", 0.0),
-                "current_price":             event.get("price", 0.0),
-                "sector":                    event.get("ctx_label", ""),
-                "constitutional_score":      event.get("score", 0),
-            }
-        ticker = event.get("ticker", "?")
-        # Dedup: skip if email was already sent for this ticker today
-        if has_notified_today(ticker, STATE_CONST_BUY, _event_date, channel="email"):
-            print(f"📧 Alert email skipped (already sent today): {ticker}")
-            continue
-        subject, html = build_alert_email(event)
-        ok = _send_email_raw(subject=subject, html=html, to=EMAIL)
-        if ok:
-            sent += 1
-            print(f"📧 Alert email sent: {ticker} {event.get('event_type', '?')}")
-    print(f"📧 Alert emails sent: {sent}/{len(changed_events)}")
-
-
 def _normalize_change_item(item: dict) -> dict:
     """Normalize a constitutional timeline event to the change-alert wire format.
 
     Accepts either the legacy compare-dict (has 'stock' key) or a timeline event
-    (has 'ticker' key).  Returns a unified dict both send_change_alert and
-    send_change_email can consume without branching.
+    (has 'ticker' key).  Returns a unified dict send_change_alert consumes
+    without branching.
     """
     if "stock" in item:
         return item  # already legacy format
@@ -2801,7 +2700,7 @@ def _normalize_change_item(item: dict) -> dict:
 
 def send_change_alert(changed_events: list[dict]) -> None:
     """
-    Send per-ticker Telegram + email alerts for genuine constitutional state transitions.
+    Send per-ticker Telegram alerts for genuine constitutional state transitions.
 
     Each ticker is sent as an individual Telegram message using:
       - symbol=ticker  (per-ticker deduplication key in telegram_delivery table)
@@ -2873,15 +2772,7 @@ def send_change_alert(changed_events: list[dict]) -> None:
             print(f"[ChangeAlert] Telegram → {ticker} {etype}")
             mark_notified(ticker, STATE_CONST_BUY, event_date, channel="telegram")
 
-    # Send one email per changed ticker (send_change_email already per-event)
-    send_change_email(changed_events)
-    for event in changed_events:
-        mark_notified(
-            event.get("ticker", ""),
-            STATE_CONST_BUY,
-            event_date,
-            channel="email",
-        )
+    # Telegram is the only alert channel since the email step was removed.
 
 # =========================================
 # RUN

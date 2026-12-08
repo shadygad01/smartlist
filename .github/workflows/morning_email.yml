@@ -1,4 +1,4 @@
-name: 📧 Morning Email + Dashboard Deploy
+name: 📊 Morning Report + Dashboard Deploy
 
 # Sends morning constitutional brief via email + Telegram, then rebuilds
 # the universe snapshot, presentation snapshot, dashboard, and deploys to GH Pages.
@@ -80,10 +80,8 @@ jobs:
         # Uses --today flag: only scans the last 7 calendar days (< 60s for 27 symbols).
         run: python candidate_pool_builder.py --today || true
 
-      - name: Send Morning Email + Telegram Brief
+      - name: Send Telegram Brief
         env:
-          EMAIL_USER:       ${{ secrets.EMAIL_USER }}
-          EMAIL_PASS:       ${{ secrets.EMAIL_PASS }}
           TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PYTHONUNBUFFERED: "1"
@@ -129,9 +127,6 @@ jobs:
 
       - name: Price consistency assertion (ONE ticker = ONE price)
         run: python3 audit/assert_price_consistency.py
-
-      - name: Email price parity assertion (email == dashboard == universe_snapshot.db)
-        run: python3 audit/assert_email_price_parity.py
 
       - name: Signal idempotency assertion (10 scans = 1 notification)
         run: python3 audit/assert_signal_idempotency.py

@@ -269,15 +269,11 @@ def _retry_failed_notification(row: dict) -> bool:
                 from notifications.notification_router import route, MORNING_BRIEF
                 ok = route(MORNING_BRIEF, subject[:3900], symbol="", check_duplicate=False)
             elif channel == "email":
-                user = os.getenv("EMAIL_USER", "")
-                if not user:
-                    return False
-                from notifications.email_sender import send as _send_email
-                ok = _send_email(
-                    subject="[RETRY] " + (subject or "EGX Report"),
-                    html=f"<p>Retry of failed notification.</p><pre>{subject}</pre>",
-                    to=recipient or None,
-                )
+                # Email was retired on the owner's decision (2026-12-08): a row
+                # recorded against that channel is not retryable, so drop it
+                # rather than attempt SMTP from a background retry.
+                _log(f"retry_skipped: email channel retired for row {row.get('id')}")
+                return False
             else:
                 return False
             table = "notification_delivery"
@@ -428,11 +424,11 @@ class OperationsMonitor:
 
         # Only retry if credentials are available to actually send
         has_tg_creds    = bool(os.getenv("TELEGRAM_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"))
-        has_email_creds = bool(os.getenv("EMAIL_USER") and os.getenv("EMAIL_PASS"))
+        # Email was retired on the owner's decision (2026-12-08): only Telegram
+        # rows are retryable now.
         retryable = [
             r for r in all_failed[:10]
-            if (("event_type" in r or r.get("channel") == "telegram") and has_tg_creds)
-            or (r.get("channel") == "email" and has_email_creds)
+            if ("event_type" in r or r.get("channel") == "telegram") and has_tg_creds
         ]
         for row in retryable:
             _log(f"Retrying failed notification id={row['id'][:8]} "

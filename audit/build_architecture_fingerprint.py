@@ -10,7 +10,6 @@ Tracked files (code artifacts):
   - audit/run_consistency_report.py (the certification runner)
   - .github/workflows/*.yml         (all workflow definitions)
   - dashboard.py                    (primary renderer)
-  - egx_email.py                    (email renderer)
   - notifications/scan_orchestrator.py (notification renderer)
   - main.py                         (signal detection)
   - universe_snapshot.py            (candidate pool consumer)
@@ -41,7 +40,6 @@ _CODE_FILES = [
     "audit/audit_status.py",
     "audit/run_consistency_report.py",
     "dashboard.py",
-    "egx_email.py",
     "notifications/scan_orchestrator.py",
     "main.py",
     "universe_snapshot.py",

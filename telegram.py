@@ -7,6 +7,8 @@ telegram_debounce.json replaced by telegram_delivery SQLite table (exactly-once)
 from __future__ import annotations
 
 import json
+import re
+from datetime import date as _date, timedelta
 from pathlib import Path
 
 from presentation.presentation_snapshot import PresentationSnapshot, build_presentation_snapshot
@@ -76,7 +78,8 @@ def _load_holdings() -> set[str]:
 def _prev_brief_state() -> dict[str, dict]:
     """Previous run's {ticker: {entry, price}} baseline. Empty when absent."""
     try:
-        return json.loads(_BRIEF_STATE.read_text()).get("tickers", {}) or {}
+        data = json.loads(_BRIEF_STATE.read_text()).get("tickers", {}) or {}
+        return {_ticker(k): v for k, v in data.items()}
     except Exception:
         return {}
 
@@ -100,19 +103,79 @@ def save_brief_state(rows: dict[str, dict] | None = None) -> None:
         print(f"[telegram] brief state not saved: {exc}")
 
 
+_AR_WEEKDAYS = ("الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد")
+_AR_MONTHS = ("يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+              "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر")
+
+
+def _ticker(raw: str) -> str:
+    """Display ticker: the .CA exchange suffix stays out of the message."""
+    t = str(raw or "").strip().upper()
+    return t[:-3] if t.endswith(".CA") else t
+
+
+def _iso_date(value: str) -> _date | None:
+    """Parse the leading yyyy-mm-dd of a date or timestamp string."""
+    try:
+        return _date.fromisoformat(str(value)[:10])
+    except Exception:
+        return None
+
+
+def _ar_day_month(d: _date) -> str:
+    """'7 ديسمبر' — day number and Arabic month, no weekday."""
+    return f"{d.day} {_AR_MONTHS[d.month - 1]}"
+
+
+def _ar_full_date(value: str) -> str:
+    """'الثلاثاء 8 ديسمبر' from an ISO date; the raw string when it will not parse."""
+    d = _iso_date(value)
+    return f"{_AR_WEEKDAYS[d.weekday()]} {_ar_day_month(d)}" if d else str(value)
+
+
+def _ar_market_status(status: str) -> str:
+    """Arabic market line, no emoji: 'قبل الافتتاح — يفتح 10:00'."""
+    s = status or ""
+    m = re.search(r"opens?\s+(\d{1,2}:\d{2})", s)
+    if "PRE" in s:
+        return f"قبل الافتتاح — يفتح {m.group(1)}" if m else "قبل الافتتاح"
+    if "OPEN" in s:
+        return "السوق شغال"
+    if "WEEKEND" in s.upper():
+        return "السوق مقفول — إجازة"
+    return "السوق مقفول"
+
+
+def _price_session_date(snap) -> str:
+    """The session the prices come from, in Arabic ('7 ديسمبر').
+
+    A pre-market scan carries the previous session's close, so price_data_as_of
+    (the scan date) would misdate every price in the message.
+    """
+    d = _iso_date(getattr(snap, "price_data_as_of", "") or getattr(snap, "market_date", ""))
+    if d is None:
+        return ""
+    if "PRE" in (getattr(snap, "market_status", "") or ""):
+        d -= timedelta(days=1)
+        while d.weekday() in (4, 5):  # EGX trades Sunday to Thursday
+            d -= timedelta(days=1)
+    return _ar_day_month(d)
+
+
 def _held_mark(ticker: str, held: set[str]) -> str:
-    return "  • من أسهمك" if ticker in held else ""
+    """Inline marker for one of his holdings, or an empty string."""
+    return "من أسهمك " if ticker in held else ""
 
 
 def _entry_line(d: dict, held: set[str]) -> str:
-    """One entry-section line: price, distance below the reference, age."""
+    """One entry-section line: ticker, price, percent below entry, age."""
     ticker = d["ticker"]
     ep = float(d.get("constitutional_entry_price") or 0)
     cp = float(d.get("current_price") or 0)
     pct = abs((cp - ep) / ep * 100) if ep > 0 else 0.0
     age = d.get("entry_age_sessions")
     age_s = f"{age} جلسة" if isinstance(age, int) else "عمر غير معروف"
-    return f"   • {ticker}  {cp:.2f}  —  {pct:.1f}% تحت {ep:.2f}  —  {age_s}{_held_mark(ticker, held)}"
+    return f"• {ticker} {cp:.2f} — {_held_mark(ticker, held)}{pct:.1f}% تحت الدخول — {age_s}"
 
 
 def _wait_reason_ar(r: dict) -> str:
@@ -124,15 +187,15 @@ def _wait_reason_ar(r: dict) -> str:
     age = r.get("entry_age_sessions")
     live = r.get("entry_reference_live", 1)
     if r2 <= 0:
-        return "لسه بره المنطقة (R2 = 0)"
+        return "بره المنطقة"
     if ep > 0 and live in (0, False):
         return f"مرجعه قديم ({age} جلسة)" if isinstance(age, int) else "مرجعه قديم"
     if ep > 0 and cp > ep:
-        return f"فوق الدخول بـ {(cp - ep) / ep * 100:.1f}%"
+        return f"فوق الدخول {(cp - ep) / ep * 100:.1f}%"
     if r2 < 60:
-        return f"مستني R2 يوصل 60 (دلوقتي {r2:.1f})"
+        return f"R2 {r2:.1f} من 60"
     if sc < 35:
-        return f"مستني السكور يوصل 35 (دلوقتي {sc:.1f})"
+        return f"سكور {sc:.1f} من 35"
     return "مستني تأكيد"
 
 
@@ -150,8 +213,9 @@ def _left_zone_lines(rows: dict[str, dict], prev: dict[str, dict],
             continue
         if prev_cp <= prev_ep and cp > ep:
             pct = (cp - ep) / ep * 100
-            out.append(f"   • {ticker}  {cp:.2f}  —  كان تحت {ep:.2f} وطلع فوقه بـ {pct:.1f}%"
-                       f"{_held_mark(ticker, held)}")
+            t = _ticker(ticker)
+            out.append(f"• {t} {cp:.2f} — كان تحت {ep:.2f} وطلع فوقه بـ {pct:.1f}%"
+                       f"{' — ' + _held_mark(t, held).strip() if _held_mark(t, held) else ''}")
     return sorted(out)
 
 
@@ -184,70 +248,69 @@ def _opp_line(e: dict) -> str:
 
 
 def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
-    """Build the Telegram morning brief: three sections, one screen."""
-    cairo_t    = _now_cairo().strftime("%H:%M")
-    micon      = _market_icon(snap.market_status)
-    scan_s     = snap.last_scan_ts[:16].replace("T", " ") if snap.last_scan_ts else "--"
-    data_as_of = getattr(snap, "price_data_as_of", "") or scan_s[:10]
+    """Build the Telegram morning brief: three sections, one screen, Arabic only."""
+    scan_hm    = snap.last_scan_ts[11:16] if snap.last_scan_ts else "--:--"
+    session_ar = _price_session_date(snap)
 
-    rows     = _load_universe_rows()
+    rows     = {_ticker(k): v for k, v in _load_universe_rows().items()}
     eligible = _load_eligible()
-    held     = _load_holdings()
+    held     = {_ticker(t) for t in _load_holdings()}
     prev     = _prev_brief_state()
 
     lines = [
-        "🏛 *EGX Constitutional Command Center*",
-        f"*{date_str}* | {cairo_t} Cairo | {micon} {snap.market_status}",
+        f"*سمارت ليست — {_ar_full_date(date_str)}*",
+        _ar_market_status(snap.market_status),
         "",
     ]
 
     # ── 1. Entry signals ──────────────────────────────────────────────────────
-    lines.append(f"🟢 *أسهم أعطت إشارة دخول ({len(eligible)})*")
+    lines.append(f"*أسهم أعطت إشارة دخول ({len(eligible)})*")
     if eligible:
         for d in sorted(eligible, key=lambda x: -(x.get("constitutional_r2") or 0)):
-            lines.append(_entry_line(d, held))
+            lines.append(_entry_line({**d, "ticker": _ticker(d["ticker"])}, held))
     else:
-        lines.append("   مفيش سهم أعطى إشارة دخول النهاردة")
+        lines.append("مفيش سهم أعطى إشارة دخول النهاردة")
     lines.append("")
 
     # ── 2. Waiting ────────────────────────────────────────────────────────────
-    # His own holdings are never cut by the cap: every waiting holding is shown.
-    # The rest is the top five by R2, then a count of the remainder.
-    eligible_set = {d["ticker"] for d in eligible}
+    # His own holdings are never cut by the cap: every waiting holding is shown
+    # with its reason. The rest is the top five by R2, then a count of the rest.
+    eligible_set = {_ticker(d["ticker"]) for d in eligible}
     waiting = [r for t, r in rows.items() if t not in eligible_set]
     waiting.sort(key=lambda r: -(float(r.get("candidate_r2") or 0)))
-    held_waiting = [r for r in waiting if r["ticker"] in held]
-    other_waiting = [r for r in waiting if r["ticker"] not in held]
+    held_waiting = [r for r in waiting if _ticker(r["ticker"]) in held]
+    other_waiting = [r for r in waiting if _ticker(r["ticker"]) not in held]
     shown_others = other_waiting[:BRIEF_WAIT_OTHERS_CAP]
     hidden = len(other_waiting) - len(shown_others)
 
-    lines.append(f"⏳ *أسهم انتظار ({len(waiting)})*")
+    lines.append(f"*أسهم انتظار ({len(waiting)})*")
     if waiting:
         for r in held_waiting + shown_others:
-            ticker = r["ticker"]
+            t = _ticker(r["ticker"])
             cp = float(r.get("current_price") or 0)
-            lines.append(f"   • {ticker}  {cp:.2f}  —  {_wait_reason_ar(r)}"
-                         f"{_held_mark(ticker, held)}")
+            lines.append(f"• {t} {cp:.2f} — {_held_mark(t, held)}{_wait_reason_ar(r)}")
         if hidden > 0:
-            lines.append(f"   و {hidden} كمان")
+            lines.append(f"و {hidden} كمان")
     else:
-        lines.append("   مفيش — كل الأسهم إما إشارة دخول أو مش في التغطية")
+        lines.append("مفيش — كل الأسهم إما إشارة دخول أو مش في التغطية")
     lines.append("")
 
     # ── 3. Left the entry zone since the last saved snapshot ──────────────────
     left = _left_zone_lines(rows, prev, held)
-    lines.append("🔴 *أسهم خرجت من منطقة الدخول*")
+    lines.append("*أسهم خرجت من منطقة الدخول*")
     if left:
         lines.extend(left)
     elif not prev:
         # No baseline yet: unknown, which is not the same as none.
-        lines.append("   مفيش — أول تشغيل، مفيش مقارنة لسه (يعني مش معروف، مش صفر)")
+        lines.append("مفيش — أول تشغيل، مفيش مقارنة لسه (يعني مش معروف، مش صفر)")
     else:
-        lines.append("   مفيش — مفيش سهم كان تحت الدخول وطلع فوقه")
+        lines.append("مفيش — مفيش سهم كان تحت الدخول وطلع فوقه")
     lines.append("")
 
-    lines.append(SEP)
-    lines.append(f"⏰ {scan_s} | Last Scan | Data As Of: {data_as_of}")
+    footer = f"البيانات: مسح {scan_hm}"
+    if session_ar:
+        footer += f"، أسعار جلسة {session_ar}"
+    lines.append(footer)
 
     return "\n".join(lines)
 

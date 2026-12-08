@@ -97,6 +97,10 @@ jobs:
         continue-on-error: true
 
       - name: Run via ScanOrchestrator
+        id: orchestrator
+        # A dead email path must never throw away the morning's work. The step
+        # still fails and stays visible; the final gate step turns the run red.
+        continue-on-error: true
         env:
           EMAIL_USER:       ${{ secrets.EMAIL_USER }}
           EMAIL_PASS:       ${{ secrets.EMAIL_PASS }}
@@ -130,10 +134,18 @@ jobs:
           }
 
           fn = dispatch.get(job_type, orch.dispatch_from_env)
-          result = fn()
-          print(f"[ExternalDispatch] result={result}")
-          # No forced zero exit: a raised failure (e.g. an undelivered morning
-          # email) must fail this job instead of reporting a green run.
+          try:
+              result = fn()
+              print(f"[ExternalDispatch] result={result}")
+          except Exception as exc:
+              # An undelivered morning email used to abort the whole job, which
+              # threw away the snapshot rebuild, dashboard, consistency checks,
+              # data persist and deploys that follow. Record it and carry on;
+              # the gate step at the end turns the run red with the reason.
+              if type(exc).__name__ == "EmailDeliveryError" or "email not delivered" in str(exc):
+                  open("/tmp/email_delivery_failed", "w").write(str(exc))
+                  print("::error::morning email not delivered - continuing so state, dashboard and deploys still run")
+              raise
           PYEOF
 
       - name: Rebuild presentation snapshot
@@ -285,3 +297,17 @@ jobs:
               api(f'/actions/workflows/{workflow_file}/dispatches', 'POST', {'ref': 'main'})
               print(f'[Dispatch] {workflow_file}: dispatched (last run {last}Z)')
           PYEOF
+
+      # Loud, but only at the end: a dead email path must be visible in the run
+      # summary without being able to skip the work above.
+      - name: Fail the run if the morning email was not delivered
+        if: always()
+        run: |
+          if [ "${{ steps.orchestrator.outcome }}" = "failure" ]; then
+            if [ -f /tmp/email_delivery_failed ]; then
+              echo "::error::Morning email not delivered: $(cat /tmp/email_delivery_failed) - everything else in this run completed"
+            else
+              echo "::error::Scan orchestrator failed before completing - see the step log"
+            fi
+            exit 1
+          fi

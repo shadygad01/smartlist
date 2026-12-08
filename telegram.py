@@ -29,6 +29,129 @@ def _load_eligible() -> list[dict]:
     except Exception:
         return []
 
+# ── Three-section daily brief ─────────────────────────────────────────────────
+# The daily message is three lists, in this order:
+#   1. أسهم أعطت إشارة دخول  — eligible decisions, with how many sessions ago the
+#                              setup registered and how far below entry it sits
+#   2. أسهم انتظار           — everything else in the universe, with the reason
+#   3. أسهم خرجت من منطقة الدخول — was at/below its entry in the previous saved
+#                              snapshot and is above it now
+# Section 3 needs the previous snapshot, so the baseline is written to
+# brief_state.json after a successful send (see ci/data_files.txt).
+
+_BRIEF_STATE = _BASE / "brief_state.json"
+
+
+def _load_universe_rows() -> dict[str, dict]:
+    """Universe rows keyed by ticker (universe_snapshot.db). Empty on failure."""
+    try:
+        from universe_snapshot import load_universe_snapshot
+        return {r["ticker"]: r for r in load_universe_snapshot()}
+    except Exception:
+        return {}
+
+
+def _load_holdings() -> set[str]:
+    """Tickers currently held: portfolio snapshot first, then open_positions.json."""
+    try:
+        from presentation.portfolio_snapshot import build_portfolio_snapshot
+        held = build_portfolio_snapshot().held_positions or []
+        out = {str(h.get("ticker", "")).strip() for h in held if h.get("ticker")}
+        if out:
+            return out
+    except Exception:
+        pass
+    try:
+        raw = json.loads((_BASE / "open_positions.json").read_text())
+        items = raw.values() if isinstance(raw, dict) else raw
+        return {str(i.get("ticker", "")).strip() for i in items
+                if isinstance(i, dict) and i.get("ticker")}
+    except Exception:
+        return set()
+
+
+def _prev_brief_state() -> dict[str, dict]:
+    """Previous run's {ticker: {entry, price}} baseline. Empty when absent."""
+    try:
+        return json.loads(_BRIEF_STATE.read_text()).get("tickers", {}) or {}
+    except Exception:
+        return {}
+
+
+def save_brief_state(rows: dict[str, dict] | None = None) -> None:
+    """Write this run's baseline for tomorrow's 'left the zone' section."""
+    rows = rows if rows is not None else _load_universe_rows()
+    payload = {
+        "generated_at": _now_cairo().isoformat(),
+        "tickers": {
+            t: {
+                "entry": float(r.get("constitutional_entry_price") or 0),
+                "price": float(r.get("current_price") or 0),
+            }
+            for t, r in rows.items()
+        },
+    }
+    try:
+        _BRIEF_STATE.write_text(json.dumps(payload, indent=2))
+    except Exception as exc:  # a missing baseline must never block the send
+        print(f"[telegram] brief state not saved: {exc}")
+
+
+def _held_mark(ticker: str, held: set[str]) -> str:
+    return "  • من أسهمك" if ticker in held else ""
+
+
+def _entry_line(d: dict, held: set[str]) -> str:
+    """One entry-section line: price, distance below the reference, age."""
+    ticker = d["ticker"]
+    ep = float(d.get("constitutional_entry_price") or 0)
+    cp = float(d.get("current_price") or 0)
+    pct = abs((cp - ep) / ep * 100) if ep > 0 else 0.0
+    age = d.get("entry_age_sessions")
+    age_s = f"{age} جلسة" if isinstance(age, int) else "عمر غير معروف"
+    return f"   • {ticker}  {cp:.2f}  —  {pct:.1f}% تحت {ep:.2f}  —  {age_s}{_held_mark(ticker, held)}"
+
+
+def _wait_reason_ar(r: dict) -> str:
+    """Short Arabic reason for a waiting name, built from the numbers themselves."""
+    ep = float(r.get("constitutional_entry_price") or 0)
+    cp = float(r.get("current_price") or 0)
+    r2 = float(r.get("candidate_r2") or 0)
+    sc = float(r.get("expected_reward_score") or 0)
+    age = r.get("entry_age_sessions")
+    live = r.get("entry_reference_live", 1)
+    if r2 <= 0:
+        return "لسه بره المنطقة (R2 = 0)"
+    if ep > 0 and live in (0, False):
+        return f"مرجعه قديم ({age} جلسة)" if isinstance(age, int) else "مرجعه قديم"
+    if ep > 0 and cp > ep:
+        return f"فوق الدخول بـ {(cp - ep) / ep * 100:.1f}%"
+    if r2 < 60:
+        return f"مستني R2 يوصل 60 (دلوقتي {r2:.1f})"
+    if sc < 35:
+        return f"مستني السكور يوصل 35 (دلوقتي {sc:.1f})"
+    return "مستني تأكيد"
+
+
+def _left_zone_lines(rows: dict[str, dict], prev: dict[str, dict],
+                     held: set[str]) -> list[str]:
+    """Names at/below entry in the previous snapshot and above it now."""
+    out: list[str] = []
+    for ticker, r in rows.items():
+        ep = float(r.get("constitutional_entry_price") or 0)
+        cp = float(r.get("current_price") or 0)
+        p = prev.get(ticker) or {}
+        prev_ep = float(p.get("entry") or 0)
+        prev_cp = float(p.get("price") or 0)
+        if ep <= 0 or cp <= 0 or prev_ep <= 0 or prev_cp <= 0:
+            continue
+        if prev_cp <= prev_ep and cp > ep:
+            pct = (cp - ep) / ep * 100
+            out.append(f"   • {ticker}  {cp:.2f}  —  كان تحت {ep:.2f} وطلع فوقه بـ {pct:.1f}%"
+                       f"{_held_mark(ticker, held)}")
+    return sorted(out)
+
+
 SEP = "━━━━━━━━━━━━━━━━━━━━━"
 
 
@@ -58,20 +181,16 @@ def _opp_line(e: dict) -> str:
 
 
 def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
-    """Build and return the Telegram morning brief message for the given snapshot."""
+    """Build the Telegram morning brief: three sections, one screen."""
     cairo_t    = _now_cairo().strftime("%H:%M")
     micon      = _market_icon(snap.market_status)
     scan_s     = snap.last_scan_ts[:16].replace("T", " ") if snap.last_scan_ts else "--"
     data_as_of = getattr(snap, "price_data_as_of", "") or scan_s[:10]
 
-    # Load MPI behavioral snapshots (read-only, non-fatal)
-    _mpi_snaps: dict = {}
-    try:
-        from mpi_engine import get_snapshots_for_date as _mpi_get, render_behavior_insight_telegram as _mpi_tg
-        from time_authority import today_iso as _today_iso
-        _mpi_snaps = _mpi_get(_today_iso())
-    except Exception:
-        _mpi_tg = None
+    rows     = _load_universe_rows()
+    eligible = _load_eligible()
+    held     = _load_holdings()
+    prev     = _prev_brief_state()
 
     lines = [
         "🏛 *EGX Constitutional Command Center*",
@@ -79,57 +198,38 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
         "",
     ]
 
-    eligible = _load_eligible()
+    # ── 1. Entry signals ──────────────────────────────────────────────────────
+    lines.append(f"🟢 *أسهم أعطت إشارة دخول ({len(eligible)})*")
     if eligible:
-        lines.append(f"🟢 *CONSTITUTIONAL BUY SIGNALS ({len(eligible)} active)*")
         for d in sorted(eligible, key=lambda x: -(x.get("constitutional_r2") or 0)):
-            ticker = d["ticker"]
-            ep  = float(d.get("constitutional_entry_price") or 0)
-            cp  = float(d.get("current_price") or 0)
-            r2  = float(d.get("constitutional_r2") or 0)
-            lines.append(
-                f"   ✅ *{ticker}*  BUY LIMIT @ {ep:.2f} EGP  "
-                f"(Now: {cp:.2f}  R2: {r2:.1f})"
-            )
-            if _mpi_tg and _mpi_snaps:
-                try:
-                    mpi_line = _mpi_tg(_mpi_snaps.get(ticker))
-                    if mpi_line:
-                        lines.append(mpi_line)
-                except Exception:
-                    pass
-        lines.append("")
+            lines.append(_entry_line(d, held))
+    else:
+        lines.append("   مفيش سهم أعطى إشارة دخول النهاردة")
+    lines.append("")
 
-    if snap.new_events_today:
-        lines.append(f"⚡ *NEW TODAY ({len(snap.new_events_today)})*")
-        for e in snap.new_events_today:
-            lines.append(_opp_line(e))
-            if _mpi_tg and _mpi_snaps:
-                try:
-                    mpi_line = _mpi_tg(_mpi_snaps.get(e["ticker"]))
-                    if mpi_line:
-                        lines.append(mpi_line)
-                except Exception:
-                    pass
-        lines.append("")
+    # ── 2. Waiting ────────────────────────────────────────────────────────────
+    eligible_set = {d["ticker"] for d in eligible}
+    waiting = [r for t, r in rows.items() if t not in eligible_set]
+    waiting.sort(key=lambda r: -(float(r.get("candidate_r2") or 0)))
+    lines.append(f"⏳ *أسهم انتظار ({len(waiting)})*")
+    if waiting:
+        for r in waiting:
+            ticker = r["ticker"]
+            cp = float(r.get("current_price") or 0)
+            lines.append(f"   • {ticker}  {cp:.2f}  —  {_wait_reason_ar(r)}"
+                         f"{_held_mark(ticker, held)}")
+    else:
+        lines.append("   مفيش")
+    lines.append("")
 
-    if snap.approaching_entries:
-        top3 = sorted(snap.approaching_entries, key=lambda e: e["distance_to_constitutional"])[:3]
-        lines.append(f"🔍 *APPROACHING ({len(snap.approaching_entries)} total — top 3)*")
-        for e in top3:
-            dist = e["distance_to_constitutional"]
-            urg  = "🔥" if dist <= 0.3 else ("⚠️" if dist <= 1.0 else "📍")
-            lines.append(
-                f"   {urg} *{e['ticker']}*  –{dist:.1f} pts  Zone {e['candidate_entry_zone']:.2f} EGP"
-            )
-        lines.append("")
-
-    if snap.timeline:
-        top3 = sorted(snap.timeline, key=lambda e: -e["return_pct"])[:3]
-        lines.append(f"📊 *ACTIVE ({snap.total_events} total — top 3 by return)*")
-        for e in top3:
-            lines.append(_opp_line(e))
-        lines.append("")
+    # ── 3. Left the entry zone since the last saved snapshot ──────────────────
+    left = _left_zone_lines(rows, prev, held)
+    lines.append("🔴 *أسهم خرجت من منطقة الدخول*")
+    if left:
+        lines.extend(left)
+    else:
+        lines.append("   مفيش — مفيش سهم كان تحت الدخول وطلع فوقه")
+    lines.append("")
 
     lines.append(SEP)
     lines.append(f"⏰ {scan_s} | Last Scan | Data As Of: {data_as_of}")
@@ -144,6 +244,9 @@ def send_morning_brief(date_str: str, snap: PresentationSnapshot | None = None) 
     full_msg = build_morning_brief(snap, date_str)
     from time_authority import today_iso as _today_iso
     _route(MORNING_BRIEF, full_msg, symbol="", event_date=_today_iso())
+    # Advance the baseline only after the send went through: a failed send must
+    # not make tomorrow's "left the zone" section miss today's move.
+    save_brief_state()
 
 
 def send_alert(event: dict, snap: PresentationSnapshot | None = None) -> None:

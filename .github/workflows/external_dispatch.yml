@@ -145,8 +145,7 @@ jobs:
               if type(exc).__name__ == "EmailDeliveryError" or "email not delivered" in str(exc):
                   open("/tmp/email_delivery_failed", "w").write(str(exc))
                   print("::error::morning email not delivered - continuing so state, dashboard and deploys still run")
-              else:
-                  raise
+              raise
           PYEOF
 
       - name: Rebuild presentation snapshot

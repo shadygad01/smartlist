@@ -154,7 +154,11 @@ def main() -> int:
             db_score = float(u.get("expected_reward_score") or 0)
             db_cp    = float(u.get("current_price") or 0)
             db_ep    = float(u.get("constitutional_entry_price") or 0)
-            replay   = is_constitutional_buy(db_r2, db_score, db_cp, db_ep)
+            replay   = is_constitutional_buy(
+                db_r2, db_score, db_cp, db_ep,
+                entry_date=u.get("event_date") or prod_d.get("event_date") or None,
+                as_of=str(prod_d.get("generated_at") or "")[:10] or None,
+            )
 
             if replay != prod_elig:
                 failures.append(

@@ -14,6 +14,7 @@ import sqlite3
 from datetime import datetime, date as _date, timezone, timedelta
 from pathlib import Path
 from time_authority import now_cairo as _now_cairo_ta, today_cairo as _today_cairo_ta
+from constitutional_gate import entry_reference_state
 
 BASE = Path(__file__).parent
 
@@ -256,7 +257,9 @@ def _derive_status(ticker: str, r2: float | None, score: float | None,
 
 def _derive_waiting_for(r2: float | None, score: float | None,
                         has_scan_history: bool = False,
-                        status: str = "") -> str:
+                        status: str = "",
+                        reference_live: bool = True,
+                        reference_note: str = "") -> str:
     """Return human-readable reason string for why ticker is waiting for constitutional entry."""
     if r2 is None or r2 == 0:
         if has_scan_history:
@@ -264,6 +267,10 @@ def _derive_waiting_for(r2: float | None, score: float | None,
         return "No scan data available"
     sc = score or 0.0
     if r2 >= 60 and sc >= 35:
+        # Thresholds pass, but the entry reference itself may have expired.
+        # An expired reference is not a fresh entry — say so instead of READY.
+        if not reference_live:
+            return f"STALE REFERENCE — {reference_note}" if reference_note else "STALE REFERENCE"
         if status in ("PREMIUM", "ACTIVE"):
             return "READY FOR RE-ACCUMULATION"
         return "READY NOW — R2≥60, Score≥35"
@@ -368,6 +375,13 @@ def build_universe_snapshot() -> list[dict]:
         if current_price and constitutional_entry_price and constitutional_entry_price > 0:
             distance = round((current_price - constitutional_entry_price) / constitutional_entry_price * 100, 2)
 
+        # Entry reference freshness. The reference is the price on the day the
+        # event registered; it stops describing a live setup once it is too old
+        # or the price has fallen too far below it. The rule itself lives in
+        # constitutional_gate so the gate, the display and the audits agree.
+        event_date = t.get("event_date") or c.get("buy_date") or ""
+        reference  = entry_reference_state(event_date, constitutional_entry_price, current_price)
+
         # Last scan / last price update
         last_scan         = p.get("last_scan") or r.get("last_scan") or sh.get("last_scan") or ""
         # last_price_update = the date of the PRICE DATA, not the constitutional BUY date
@@ -377,7 +391,11 @@ def build_universe_snapshot() -> list[dict]:
         source = p.get("source") if p else (r.get("source") if r else "constitutional_registry" if c else ("signal_history" if has_scan_history else "NO_HISTORY"))
 
         status               = _derive_status(ticker, r2, score, in_timeline, return_pct, has_scan_history)
-        waiting_for_reason   = _derive_waiting_for(r2, score, has_scan_history, status)
+        waiting_for_reason   = _derive_waiting_for(
+            r2, score, has_scan_history, status,
+            reference_live=reference.live,
+            reference_note=reference.reason,
+        )
         action               = _derive_action(status, return_pct)
         constitutional_memory = 1 if in_timeline else 0
 
@@ -397,6 +415,9 @@ def build_universe_snapshot() -> list[dict]:
             "source":                   source,
             "last_price_update":        last_price_update,
             "return_pct":               return_pct,
+            "event_date":               event_date,
+            "entry_age_sessions":       reference.age_sessions,
+            "entry_reference_live":     1 if reference.live else 0,
         })
 
     # Write to DB
@@ -417,20 +438,34 @@ def build_universe_snapshot() -> list[dict]:
             generated_at TEXT,
             source TEXT,
             last_price_update TEXT,
-            return_pct REAL
+            return_pct REAL,
+            event_date TEXT,
+            entry_age_sessions INTEGER,
+            entry_reference_live INTEGER DEFAULT 1
         )
     """)
+    # Older DB files predate the entry-reference columns: add them in place.
+    _have = {r[1] for r in conn.execute("PRAGMA table_info(universe_snapshot)")}
+    for _col, _decl in (
+        ("event_date", "TEXT"),
+        ("entry_age_sessions", "INTEGER"),
+        ("entry_reference_live", "INTEGER DEFAULT 1"),
+    ):
+        if _col not in _have:
+            conn.execute(f"ALTER TABLE universe_snapshot ADD COLUMN {_col} {_decl}")
     conn.execute("DELETE FROM universe_snapshot")
     conn.executemany(
         """INSERT INTO universe_snapshot
            (ticker, current_price, status, constitutional_entry_price, distance,
             waiting_for_reason, action, constitutional_memory, candidate_r2,
             expected_reward_score, last_scan, generated_at, source,
-            last_price_update, return_pct)
+            last_price_update, return_pct, event_date, entry_age_sessions,
+            entry_reference_live)
            VALUES (:ticker, :current_price, :status, :constitutional_entry_price, :distance,
                    :waiting_for_reason, :action, :constitutional_memory, :candidate_r2,
                    :expected_reward_score, :last_scan, :generated_at,
-                   :source, :last_price_update, :return_pct)""",
+                   :source, :last_price_update, :return_pct, :event_date,
+                   :entry_age_sessions, :entry_reference_live)""",
         rows
     )
     conn.commit()

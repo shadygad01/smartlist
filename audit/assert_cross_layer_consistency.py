@@ -91,7 +91,11 @@ def main() -> int:
             snap_score = float(d.get("constitutional_score") or 0)
             snap_cp    = float(d.get("current_price") or 0)
             snap_ep    = float(d.get("constitutional_entry_price") or 0)
-            snap_gate  = is_constitutional_buy(snap_r2, snap_score, snap_cp, snap_ep)
+            snap_gate  = is_constitutional_buy(
+                snap_r2, snap_score, snap_cp, snap_ep,
+                entry_date=d.get("event_date") or None,
+                as_of=str(d.get("generated_at") or "")[:10] or None,
+            )
             if snap_gate != d["eligible"]:
                 failures.append(
                     f"[SNAP-GATE] {ticker}: snapshot internal inconsistency — "
@@ -127,7 +131,11 @@ def main() -> int:
                     failures.append(f"[PRES] {ticker}: entry_price pres={pres_ep} prod={d['constitutional_entry_price']}")
 
             # Re-derive gate from presentation values
-            pres_gate = is_constitutional_buy(pres_r2, pres_score, pres_cp, pres_ep)
+            pres_gate = is_constitutional_buy(
+                pres_r2, pres_score, pres_cp, pres_ep,
+                entry_date=p.get("event_date") or d.get("event_date") or None,
+                as_of=str(d.get("generated_at") or "")[:10] or None,
+            )
             if pres_gate != d["eligible"]:
                 failures.append(
                     f"[PRES-GATE] {ticker}: ELIGIBILITY DIVERGENCE — "

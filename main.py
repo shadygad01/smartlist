@@ -2647,7 +2647,10 @@ def detect_signal_changes(snap) -> list[dict]:
         # no duplicate BUY signal on unchanged data.
         data_date = (u.get("last_scan") or "")[:10] or event_date
 
-        in_buy_zone = is_constitutional_buy(r2, score, cur_price, entry_price)
+        in_buy_zone = is_constitutional_buy(
+            r2, score, cur_price, entry_price,
+            entry_date=u.get("event_date") or None,
+        )
         current_state = STATE_CONST_BUY if in_buy_zone else STATE_NONE
 
         from_state = get_current_state(ticker)
@@ -2702,7 +2705,10 @@ def detect_signal_changes(snap) -> list[dict]:
         score       = float(u_data.get("expected_reward_score") or 0)
         cur_price   = float(u_data.get("current_price") or 0)
         entry_price = float(u_data.get("constitutional_entry_price") or 0)
-        if not is_constitutional_buy(r2, score, cur_price, entry_price):
+        if not is_constitutional_buy(
+            r2, score, cur_price, entry_price,
+            entry_date=u_data.get("event_date") or None,
+        ):
             continue
         from_state = pending["from_state"]
         event_type = "FIRST_BUY" if from_state == STATE_NONE else "RE_ACCUMULATION"

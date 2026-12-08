@@ -41,6 +41,9 @@ def _load_eligible() -> list[dict]:
 
 _BRIEF_STATE = _BASE / "brief_state.json"
 
+# How many non-holding waiting names are listed before the "و N كمان" tail.
+BRIEF_WAIT_OTHERS_CAP = 5
+
 
 def _load_universe_rows() -> dict[str, dict]:
     """Universe rows keyed by ticker (universe_snapshot.db). Empty on failure."""
@@ -208,18 +211,27 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
     lines.append("")
 
     # ── 2. Waiting ────────────────────────────────────────────────────────────
+    # His own holdings are never cut by the cap: every waiting holding is shown.
+    # The rest is the top five by R2, then a count of the remainder.
     eligible_set = {d["ticker"] for d in eligible}
     waiting = [r for t, r in rows.items() if t not in eligible_set]
     waiting.sort(key=lambda r: -(float(r.get("candidate_r2") or 0)))
+    held_waiting = [r for r in waiting if r["ticker"] in held]
+    other_waiting = [r for r in waiting if r["ticker"] not in held]
+    shown_others = other_waiting[:BRIEF_WAIT_OTHERS_CAP]
+    hidden = len(other_waiting) - len(shown_others)
+
     lines.append(f"⏳ *أسهم انتظار ({len(waiting)})*")
     if waiting:
-        for r in waiting:
+        for r in held_waiting + shown_others:
             ticker = r["ticker"]
             cp = float(r.get("current_price") or 0)
             lines.append(f"   • {ticker}  {cp:.2f}  —  {_wait_reason_ar(r)}"
                          f"{_held_mark(ticker, held)}")
+        if hidden > 0:
+            lines.append(f"   و {hidden} كمان")
     else:
-        lines.append("   مفيش")
+        lines.append("   مفيش — كل الأسهم إما إشارة دخول أو مش في التغطية")
     lines.append("")
 
     # ── 3. Left the entry zone since the last saved snapshot ──────────────────
@@ -227,6 +239,9 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
     lines.append("🔴 *أسهم خرجت من منطقة الدخول*")
     if left:
         lines.extend(left)
+    elif not prev:
+        # No baseline yet: unknown, which is not the same as none.
+        lines.append("   مفيش — أول تشغيل، مفيش مقارنة لسه (يعني مش معروف، مش صفر)")
     else:
         lines.append("   مفيش — مفيش سهم كان تحت الدخول وطلع فوقه")
     lines.append("")

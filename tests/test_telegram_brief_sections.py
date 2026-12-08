@@ -149,9 +149,9 @@ class TestLeftZone:
         rows = {"X.CA": _row("X.CA", 11.0, 10.0)}
         assert telegram._left_zone_lines(rows, {}, set()) == []
 
-    def test_no_baseline_says_nothing_left(self, brief):
+    def test_no_baseline_is_unknown_not_none(self, brief):
         text = brief([], {"X.CA": _row("X.CA", 11.0, 10.0)}, prev={})
-        assert "مفيش — مفيش سهم كان تحت الدخول" in text
+        assert "أول تشغيل" in text
 
 
 class TestStateRoundTrip:
@@ -165,3 +165,55 @@ class TestStateRoundTrip:
     def test_missing_state_is_empty(self, tmp_path, monkeypatch):
         monkeypatch.setattr(telegram, "_BRIEF_STATE", tmp_path / "nope.json")
         assert telegram._prev_brief_state() == {}
+
+
+class TestCaps:
+
+    def _rows(self, n, held=()):
+        out = {}
+        for i in range(n):
+            tk = f"N{i}.CA"
+            out[tk] = _row(tk, 9.0, 10.0, r2=70.0 - i)
+        for h in held:
+            out[h] = _row(h, 9.0, 10.0, r2=1.0)
+        return out
+
+    def test_holdings_never_cut(self, brief):
+        rows = self._rows(12, held=("HELD.CA",))
+        text = brief([], rows, held={"HELD.CA"})
+        assert "HELD.CA" in text
+
+    def test_non_holdings_capped_with_tail(self, brief):
+        rows = self._rows(12)
+        text = brief([], rows)
+        # 12 non-holdings, top 5 shown, 7 in the tail
+        assert "و 7 كمان" in text
+        assert text.count("N0.CA") + text.count("N4.CA") == 2
+        assert "N5.CA" not in text
+
+    def test_under_cap_has_no_tail(self, brief):
+        text = brief([], self._rows(3))
+        assert "كمان" not in text
+
+    def test_holdings_come_first(self, brief):
+        rows = self._rows(6, held=("HELD.CA",))
+        text = brief([], rows, held={"HELD.CA"})
+        assert text.index("HELD.CA") < text.index("N0.CA")
+
+
+class TestEmptySections:
+
+    def test_empty_waiting_line(self, brief):
+        text = brief([], {})
+        assert "كل الأسهم إما إشارة دخول أو مش في التغطية" in text
+
+    def test_first_run_baseline_says_unknown(self, brief):
+        text = brief([], {"X.CA": _row("X.CA", 11.0, 10.0)}, prev={})
+        assert "أول تشغيل" in text
+        assert "مش معروف" in text
+
+    def test_known_baseline_says_none(self, brief):
+        prev = {"X.CA": {"entry": 10.0, "price": 9.0}}
+        text = brief([], {"X.CA": _row("X.CA", 9.5, 10.0)}, prev=prev)
+        assert "أول تشغيل" not in text
+        assert "مفيش سهم كان تحت الدخول وطلع فوقه" in text

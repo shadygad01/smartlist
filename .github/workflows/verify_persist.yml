@@ -27,7 +27,8 @@ jobs:
 
       - name: Test fails on the old code, which is the bug it exists for
         run: |
-          git checkout origin/main -- main.py
+          git fetch --depth=1 origin main
+          git checkout FETCH_HEAD -- main.py
           if python -m pytest tests/test_persist_phase_writes_snapshot.py -q; then
             echo "::error::the test did not catch the html_hash bug"
             exit 1

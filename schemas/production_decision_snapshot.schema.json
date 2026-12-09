@@ -87,16 +87,16 @@
           "git_commit": { "type": "string" },
           "rules_evaluated": {
             "type": "array",
-            "minItems": 3,
-            "maxItems": 3,
-            "description": "Per-rule audit trail: r2_gate, score_gate, price_gate",
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "Per-rule audit trail: r2_gate, score_gate, price_gate, reference_live",
             "items": {
               "type": "object",
               "required": ["rule", "pass"],
               "properties": {
                 "rule": {
                   "type": "string",
-                  "enum": ["r2_gate", "score_gate", "price_gate"]
+                  "enum": ["r2_gate", "score_gate", "price_gate", "reference_live"]
                 },
                 "pass": { "type": "boolean" }
               }

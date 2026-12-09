@@ -1,0 +1,35 @@
+name: Verify Persist Test (one-shot)
+
+on:
+  push:
+    branches: [fix/persist-snapshot-build-hash]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest
+          pip install -r requirements.lock.txt || true
+
+      - name: Test passes on the fixed code
+        run: python -m pytest tests/test_persist_phase_writes_snapshot.py -q
+
+      - name: Test fails on the old code, which is the bug it exists for
+        run: |
+          git checkout origin/main -- main.py
+          if python -m pytest tests/test_persist_phase_writes_snapshot.py -q; then
+            echo "::error::the test did not catch the html_hash bug"
+            exit 1
+          fi
+          echo "the test caught the bug as intended"

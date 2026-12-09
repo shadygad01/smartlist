@@ -98,6 +98,21 @@ jobs:
           # email) must fail this job instead of reporting a green run.
           PYEOF
 
+      - name: Record the morning delivery on the data branch
+        # The morning guard reads notification_delivery.db, and the full state
+        # persist runs after the certification gate. When the certification
+        # fails, an unsaved guard leaves the next run blind and a re-run would
+        # send a second brief. Record what was sent as soon as the send returns;
+        # what the pipeline thinks of the run afterwards is a separate matter.
+        if: always()
+        run: |
+          if [ -f notification_delivery.db ]; then
+            printf 'notification_delivery.db\n' > /tmp/delivery_only.txt
+            DATA_FILES_LIST=/tmp/delivery_only.txt bash ci/save_data.sh "Morning delivery record [skip ci]"
+          else
+            echo "notification_delivery.db not present; nothing to record."
+          fi
+
       - name: Rebuild universe snapshot with today's prices
         # Must run AFTER morning_report so signal_history.json has today's live prices.
         # PriceAuthority reads universe_snapshot.db — this step makes it authoritative.

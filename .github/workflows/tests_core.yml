@@ -1,0 +1,65 @@
+name: Tests — core gate
+
+# The suite that must be green before anything reaches main.
+#
+# Why this exists: no workflow ran pytest on pull requests, so a NameError in
+# the morning persist phase passed review, passed CI and then took the whole
+# morning run down on its first real execution (2026-12-09). IVE only runs
+# tests/test_ive_ui_regression.py, and the rest of the suite needs live data
+# that a pull request does not have.
+#
+# What runs here: the tests that need no live data, named explicitly so the
+# set cannot grow or shrink by accident.
+#   tests/test_telegram_brief_sections.py      brief shape and numbers
+#   tests/test_entry_reference_expiry.py       entry reference expiry
+#   tests/test_production_snapshot_schema.py   producer rules vs their schema
+#   tests/test_delivery_record_ordering.py     guard record saved before the gate
+#
+# What does NOT run here, deliberately and visibly: the data-dependent tests.
+# They need the data branch's artifacts and currently fail on a bare checkout
+# (21 failures at the time this gate was added). They are not skipped silently;
+# they are simply not part of this gate until they are made data-independent.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: core-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    name: Core tests (no live data)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest jsonschema
+          pip install -r requirements.lock.txt || true
+
+      - name: Run the tests that need no live data
+        run: |
+          set -o pipefail
+          python -m pytest -q -p no:cacheprovider \
+            tests/test_telegram_brief_sections.py \
+            tests/test_entry_reference_expiry.py \
+            tests/test_production_snapshot_schema.py \
+            tests/test_delivery_record_ordering.py 2>&1 | tee /tmp/pytest.log
+          {
+            echo "### Core tests (no live data)"
+            echo '```'
+            tail -n 15 /tmp/pytest.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

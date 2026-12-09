@@ -51,8 +51,15 @@ jobs:
 
       - name: Run the tests that need no live data
         run: |
+          set -o pipefail
           python -m pytest -q -p no:cacheprovider \
             tests/test_telegram_brief_sections.py \
             tests/test_entry_reference_expiry.py \
             tests/test_production_snapshot_schema.py \
-            tests/test_delivery_record_ordering.py
+            tests/test_delivery_record_ordering.py 2>&1 | tee /tmp/pytest.log
+          {
+            echo "### Core tests (no live data)"
+            echo '```'
+            tail -n 15 /tmp/pytest.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1976,7 +1976,7 @@ def _run_scan_workflow(holiday_mode, last_trading, morning_mid=None):
     _fresh_snap = build_presentation_snapshot()
     tx.step(
         Phase.PERSIST, "write_presentation_snapshot",
-        _write_pres_snap, _fresh_snap, build_hash=html_hash(html),
+        _write_pres_snap, _fresh_snap, build_hash=snap_hash(snap),
         rollback=_restore_snap,
         artifact="presentation_snapshot.json",
     )

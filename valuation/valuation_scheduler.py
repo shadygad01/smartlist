@@ -554,7 +554,16 @@ def run_all(tickers: list[str] | None = None, delay_s: float = 2.0) -> dict:
     print(f"[Scheduler] Date:     {today}\n")
 
     init_database()
-    # Peers first: their statements and prices are what make the medians real.
+    # Prices first, for the names the scanner does not quote: without them the
+    # resolver has nothing it can name and date, and it refuses rather than
+    # valuing on a provider price months old.
+    try:
+        from valuation.quoted_prices import refresh_quoted_prices
+
+        refresh_quoted_prices()
+    except Exception as exc:
+        print(f"[Scheduler] quoted prices unavailable: {exc}")
+    # Peers next: their statements and prices are what make the medians real.
     collect_peer_data()
     global _PEER_MULTIPLES
     _PEER_MULTIPLES = _build_peer_multiples()

@@ -205,7 +205,7 @@ function BuyCard({ signal, mpi, dna, valuation, stats }: { signal: UniverseItem;
         <div className="signal-lane-title"><Activity size={13} /> WHY THIS SIGNAL</div>
         {mpi && <BehaviorPhaseBlock mpi={mpi} />}
         {dna && dna.constitutional_memory_hits > 0 && <SeenBeforePanel dna={dna} mpi={mpi} />}
-        {valuation && valuation.weighted_fair_value != null && (
+        {valuation && (valuation.weighted_fair_value != null || valuation.withheld) && (
           <ValuationPanel valuation={valuation} currentPrice={signal.current_price} defaultExpanded />
         )}
       </section>

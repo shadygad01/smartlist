@@ -580,11 +580,14 @@ def write_presentation_snapshot_json(snap: "PresentationSnapshot", build_hash: s
         from valuation.db import get_valuation_card as _get_vc
         from valuation.suppression import card_allowed as _card_allowed
         from valuation.suppression import suppression_reason as _supp_reason
+        from valuation.suppression import withheld_card as _withheld_card
         for _u in snap.universe_snapshot:
             if not _card_allowed(_u["ticker"]):
-                # An old row may still sit in valuation.db; it must not reach
-                # the page once the name is suppressed.
-                print(f"[PresentationSnapshot] valuation card suppressed: "
+                # A holding must not vanish from the page: the card stays, with
+                # no number and the reason stated. An old row in valuation.db
+                # is deliberately not read for a suppressed name.
+                _valuation[_u["ticker"]] = _withheld_card(_u["ticker"])
+                print(f"[PresentationSnapshot] valuation withheld: "
                       f"{_u['ticker']} — {_supp_reason(_u['ticker'])}")
                 continue
             _vc = _get_vc(_u["ticker"])

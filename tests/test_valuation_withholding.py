@@ -152,9 +152,11 @@ def test_every_suppression_is_auditable():
     """A suppression with no reason is a hole nobody can review."""
     from valuation.suppression import SUPPRESSED
 
-    for ticker, reason in SUPPRESSED.items():
+    for ticker, entry in SUPPRESSED.items():
         assert ticker.endswith(".CA"), ticker
-        assert len(reason) > 40, f"{ticker} needs a real reason"
+        assert len(entry.detail) > 40, f"{ticker} needs a real reason"
+        assert len(entry.short_ar) > 10, f"{ticker} needs a short line for the card"
+        assert entry.detail != entry.short_ar, f"{ticker} needs both texts"
 
 
 def test_an_ordinary_name_is_not_suppressed():
@@ -164,7 +166,7 @@ def test_an_ordinary_name_is_not_suppressed():
 
 
 def test_a_suppressed_name_keeps_its_place_with_no_number():
-    """The card stays on the page: no fair value, the reason stated."""
+    """The card stays on the page: no fair value, a short line, the detail."""
     from valuation.suppression import withheld_card
 
     card = withheld_card("ORAS.CA")
@@ -172,6 +174,11 @@ def test_a_suppressed_name_keeps_its_place_with_no_number():
     assert card["withheld"] is True
     assert "weighted_fair_value" not in card, "a withheld card carries no number"
     assert "peer" in card["withheld_reason"].lower()
+    # The face of the card is one short line in the page's language; the full
+    # reasoning stays available for the tooltip and the record.
+    assert card["withheld_reason_ar"], "the card face needs a short line"
+    assert len(card["withheld_reason_ar"]) < 90, "the card face must read at a glance"
+    assert card["withheld_reason"] != card["withheld_reason_ar"]
 
 
 # ── The price panel behind every beta ────────────────────────────────────────

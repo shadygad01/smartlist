@@ -45,6 +45,7 @@ from valuation.share_reconciliation import reconcile_shares
 from valuation.units import normalize_units
 from valuation.valuation_engine import run_valuation
 from valuation.peer_multiples import compute_peer_multiples
+from valuation.peer_universe import peer_tickers, sector_override
 
 _DB_PATH = Path(__file__).parent.parent / "valuation.db"
 
@@ -147,7 +148,10 @@ def _store_collected(ticker: str, data: dict) -> dict:
     """
     info = data["info"]
     if not info.get("sector"):
-        info["sector"] = SECTORS.get(ticker, "")
+        # A missing sector drops the name into GENERAL, where it is priced on
+        # whole-market multiples. The override is a label from the same
+        # taxonomy, used only where the provider supplies none.
+        info["sector"] = sector_override(ticker) or SECTORS.get(ticker, "")
 
     fin_rows = data.get("financials", [])
 
@@ -319,6 +323,37 @@ def _store_collected(ticker: str, data: dict) -> dict:
 _PEER_MULTIPLES: dict | None = None
 
 
+_PEER_PRICES: dict[str, float] = {}
+
+
+def collect_peer_data() -> None:
+    """Fetch financials and a price for every peer-only name.
+
+    Peer names make the sector medians real. They are never valued and never
+    published: this stores their statements and remembers their price so the
+    multiples can be computed from members rather than from the whole market.
+    """
+    universe = set(get_constitutional_universe())
+    for ticker in peer_tickers():
+        if ticker in universe:
+            continue
+        try:
+            data = collect_all(ticker)
+            if not data.get("financials"):
+                print(f"[Scheduler] peer {ticker}: no statements — skipped")
+                continue
+            price, price_source, price_date = resolve_current_price(
+                ticker, data.get("current_price")
+            )
+            data["_resolved_price"] = (price, price_source, price_date)
+            _store_collected(ticker, data)
+            if price and price > 0:
+                _PEER_PRICES[ticker] = float(price)
+            print(f"[Scheduler] peer {ticker}: {len(data['financials'])} statement row(s), price {price}")
+        except Exception as exc:
+            print(f"[Scheduler] peer {ticker}: failed — {exc}")
+
+
 def _build_peer_multiples() -> dict | None:
     """Sector medians for this run, from the last stored authoritative prices.
 
@@ -337,6 +372,10 @@ def _build_peer_multiples() -> dict | None:
             row = dict(row)
             if row["current_price"]:
                 prices[row["ticker"]] = row["current_price"]
+        # Peer-only names have no valuation history; their price is remembered
+        # from the collection step above.
+        for ticker, price in _PEER_PRICES.items():
+            prices.setdefault(ticker, price)
         return compute_peer_multiples(conn, prices, date.today().isoformat())
     except Exception as exc:
         print(f"[Scheduler] peer multiples unavailable: {exc}")
@@ -515,6 +554,8 @@ def run_all(tickers: list[str] | None = None, delay_s: float = 2.0) -> dict:
     print(f"[Scheduler] Date:     {today}\n")
 
     init_database()
+    # Peers first: their statements and prices are what make the medians real.
+    collect_peer_data()
     global _PEER_MULTIPLES
     _PEER_MULTIPLES = _build_peer_multiples()
     summary: dict[str, str] = {}

@@ -155,6 +155,10 @@ export interface ValuationCard {
   ticker: string;
   valuation_date: string;
   weighted_fair_value: number | null;
+  // The range the models actually produced. bull/base/bear are the same three
+  // numbers kept as deprecated aliases for older snapshots.
+  range_low?: number | null;
+  range_high?: number | null;
   bull_case: number | null;
   base_case: number | null;
   bear_case: number | null;

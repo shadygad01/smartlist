@@ -18,6 +18,10 @@ function ValuationRow({ ticker, card, currentPrice }: { ticker: string; card: Va
   const upside = (fv != null && currentPrice != null && currentPrice > 0)
     ? ((fv - currentPrice) / currentPrice) * 100
     : null;
+  // The range the models produced; older snapshots only carry the bull/base/bear
+  // aliases, which hold the same high/fair/low numbers.
+  const rangeHigh = card.range_high ?? card.bull_case ?? null;
+  const rangeLow  = card.range_low  ?? card.bear_case  ?? null;
 
   return (
     <tr style={{ borderBottom: '1px solid #1a2040' }}>
@@ -31,13 +35,10 @@ function ValuationRow({ ticker, card, currentPrice }: { ticker: string; card: Va
         {upside != null ? `${upside >= 0 ? '+' : ''}${upside.toFixed(1)}%` : '—'}
       </td>
       <td className="font-mono" style={{ padding: '9px 10px', color: '#4caf50', whiteSpace: 'nowrap', fontSize: '12px' }}>
-        {fmtPrice(card.bull_case)}
-      </td>
-      <td className="font-mono" style={{ padding: '9px 10px', color: '#d0d4e8', whiteSpace: 'nowrap', fontSize: '12px' }}>
-        {fmtPrice(card.base_case)}
+        {fmtPrice(rangeHigh)}
       </td>
       <td className="font-mono" style={{ padding: '9px 10px', color: '#f44336', whiteSpace: 'nowrap', fontSize: '12px' }}>
-        {fmtPrice(card.bear_case)}
+        {fmtPrice(rangeLow)}
       </td>
       <td className="font-mono" style={{ padding: '9px 10px', color: '#8b8fa8', whiteSpace: 'nowrap', fontSize: '12px' }}>
         {fmtPrice(card.analyst_consensus_price)}
@@ -103,7 +104,7 @@ export default function ValuationSection() {
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '700px' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid #252645' }}>
-                    {['Ticker', 'Fair Value', 'Upside', 'Bull Case', 'Base Case', 'Bear Case', 'Consensus', 'Date'].map(h => (
+                    {['Ticker', 'Fair Value', 'Upside vs price', 'Model High', 'Model Low', 'Consensus', 'Valued On'].map(h => (
                       <th key={h} className="font-mono" style={{ padding: '9px 10px', color: '#8b8fa8', fontSize: '10px', fontWeight: 700, letterSpacing: '0.4px', textTransform: 'uppercase', textAlign: 'left', whiteSpace: 'nowrap' }}>
                         {h}
                       </th>

@@ -18,6 +18,7 @@ name: Tests — core gate
 #   tests/test_valuation_data_correctness.py   units, price source, sanity gates
 #   tests/test_valuation_framework.py          peer multiples, snapshots
 #   tests/test_valuation_withholding.py        a rejected value is never saved
+#   tests/test_peer_universe.py                peer lists meet the minimum or say so
 #
 # What does NOT run here, deliberately and visibly: the data-dependent tests.
 # They need the data branch's artifacts and currently fail on a bare checkout
@@ -64,7 +65,8 @@ jobs:
             tests/test_brief_sender_date.py \
             tests/test_valuation_data_correctness.py \
             tests/test_valuation_framework.py \
-            tests/test_valuation_withholding.py 2>&1 | tee /tmp/pytest.log
+            tests/test_valuation_withholding.py \
+            tests/test_peer_universe.py 2>&1 | tee /tmp/pytest.log
           {
             echo "### Core tests (no live data)"
             echo '```'

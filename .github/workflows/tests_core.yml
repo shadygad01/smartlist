@@ -15,6 +15,9 @@ name: Tests — core gate
 #   tests/test_production_snapshot_schema.py   producer rules vs their schema
 #   tests/test_delivery_record_ordering.py     guard record saved before the gate
 #   tests/test_brief_sender_date.py            sender path passes an ISO date
+#   tests/test_valuation_data_correctness.py   units, price source, sanity gates
+#   tests/test_valuation_framework.py          peer multiples, snapshots
+#   tests/test_valuation_withholding.py        a rejected value is never saved
 #
 # What does NOT run here, deliberately and visibly: the data-dependent tests.
 # They need the data branch's artifacts and currently fail on a bare checkout
@@ -58,7 +61,10 @@ jobs:
             tests/test_entry_reference_expiry.py \
             tests/test_production_snapshot_schema.py \
             tests/test_delivery_record_ordering.py \
-            tests/test_brief_sender_date.py 2>&1 | tee /tmp/pytest.log
+            tests/test_brief_sender_date.py \
+            tests/test_valuation_data_correctness.py \
+            tests/test_valuation_framework.py \
+            tests/test_valuation_withholding.py 2>&1 | tee /tmp/pytest.log
           {
             echo "### Core tests (no live data)"
             echo '```'

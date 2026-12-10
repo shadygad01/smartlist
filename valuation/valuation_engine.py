@@ -176,6 +176,14 @@ def run_valuation(
         print(f"[ValuationEngine] {ticker}: SUPPRESSED — {suppression_reason(ticker)}")
         return None
 
+    if not current_price or current_price <= 0:
+        # No authoritative price means no denominator for upside and no market
+        # anchor for the multiples. Withhold rather than publish against a
+        # price from an unverified source: PHAR was published at 40.00 against
+        # a 99.32 close, and the page called it a 27.7% upside.
+        print(f"[ValuationEngine] {ticker}: WITHHELD — no authoritative price")
+        return None
+
     print(f"[ValuationEngine] Running models for {ticker}")
     conn = sqlite3.connect(str(_DB))
     conn.row_factory = sqlite3.Row

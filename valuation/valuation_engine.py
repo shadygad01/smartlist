@@ -28,7 +28,7 @@ from valuation.epv_model import run_epv
 from valuation.multiples_model import run_ev_ebitda, run_pe, run_pb
 from valuation.completeness_engine import measure_completeness, check_model_eligibility
 from valuation.sanity_gates import evaluate_fair_value
-from valuation.cost_of_capital import build_cost_of_capital, load_price_panel
+from valuation.cost_of_capital import build_cost_of_capital, load_price_panel, panel_last_date
 from valuation.model_selection import blend, models_for, valuation_group
 from valuation.peer_multiples import compute_peer_multiples, multiples_for
 from valuation.inputs import build_snapshot, save_snapshot

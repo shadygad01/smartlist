@@ -168,6 +168,9 @@ export interface ValuationCard {
   // Set when the engine declines to value the name at all. The card stays on
   // the page with no number and the reason, so a holding never disappears.
   withheld?: boolean;
+  // One short line for the card face, in the page's language.
+  withheld_reason_ar?: string | null;
+  // The full reasoning, for the tooltip and the inputs record.
   withheld_reason?: string | null;
 }
 

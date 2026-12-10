@@ -172,3 +172,43 @@ def test_a_suppressed_name_keeps_its_place_with_no_number():
     assert card["withheld"] is True
     assert "weighted_fair_value" not in card, "a withheld card carries no number"
     assert "peer" in card["withheld_reason"].lower()
+
+
+# ── The price panel behind every beta ────────────────────────────────────────
+
+def _panel_ending(days_ago: int, flat: bool = False) -> dict:
+    from datetime import date, timedelta
+    end = date.today() - timedelta(days=days_ago)
+    series = []
+    for i in range(90):
+        d = end - timedelta(days=7 * (89 - i))
+        series.append((d.isoformat(), 100.0 if flat else 100.0 + i))
+    return {"TEST.CA": series, "MKT.CA": series}
+
+
+def test_a_stale_price_panel_is_stated_in_the_cost_of_capital():
+    """Betas estimated on old data must say so, not pass silently."""
+    from valuation.cost_of_capital import build_cost_of_capital, MAX_PANEL_AGE_DAYS
+
+    coc = build_cost_of_capital(
+        "TEST.CA", {}, "GENERAL", panel=_panel_ending(MAX_PANEL_AGE_DAYS + 60)
+    )
+    assert any("price panel ends" in n and "stale" in n for n in coc.notes), coc.notes
+
+
+def test_a_fresh_panel_adds_no_staleness_note():
+    from valuation.cost_of_capital import build_cost_of_capital
+
+    coc = build_cost_of_capital("TEST.CA", {}, "GENERAL", panel=_panel_ending(1))
+    assert not any("stale" in n for n in coc.notes), coc.notes
+
+
+def test_a_missing_beta_says_the_panel_is_old_rather_than_blaming_the_company():
+    from valuation.cost_of_capital import build_cost_of_capital, MAX_PANEL_AGE_DAYS
+
+    coc = build_cost_of_capital(
+        "TEST.CA", {}, "GENERAL",
+        panel=_panel_ending(MAX_PANEL_AGE_DAYS + 60, flat=True),
+    )
+    assert coc.beta == 1.0, "a flat series cannot yield a beta"
+    assert "price panel ends" in coc.beta_source, coc.beta_source

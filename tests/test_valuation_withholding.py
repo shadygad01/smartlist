@@ -161,3 +161,14 @@ def test_an_ordinary_name_is_not_suppressed():
     from valuation.suppression import card_allowed
 
     assert card_allowed("COMI.CA") is True
+
+
+def test_a_suppressed_name_keeps_its_place_with_no_number():
+    """The card stays on the page: no fair value, the reason stated."""
+    from valuation.suppression import withheld_card
+
+    card = withheld_card("ORAS.CA")
+    assert card["ticker"] == "ORAS.CA"
+    assert card["withheld"] is True
+    assert "weighted_fair_value" not in card, "a withheld card carries no number"
+    assert "peer" in card["withheld_reason"].lower()

@@ -28,6 +28,7 @@ TESTS=(
   tests/test_quoted_prices.py
   tests/test_peer_medians_build.py
   tests/test_price_panel.py
+  tests/test_multiples_only_card.py
 )
 
 exec python -m pytest -q -p no:cacheprovider "${TESTS[@]}" "$@"

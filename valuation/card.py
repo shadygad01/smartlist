@@ -44,12 +44,51 @@ def _range_str(card: dict) -> str:
     return f"{_fmt(low)} – {_fmt(high)} EGP"
 
 
+def _group_models(group: str | None) -> dict:
+    if not group:
+        return {}
+    from valuation.model_selection import models_for
+    return models_for(group)
+
+
+def _produced(card: dict, model: str) -> bool:
+    return bool(card.get(model))
+
+
+def _unavailable_models(card: dict) -> list[str]:
+    """Models the group's mix expects that produced no value for this name."""
+    out = []
+    for model in _group_models(card.get("valuation_group")):
+        if not _produced(card, model):
+            out.append(model)
+    return out
+
+
 def _method_str(card: dict) -> str:
     group = card.get("valuation_group")
     if not group:
         return "—"
     from valuation.model_selection import group_label
-    return group_label(group)
+    label = group_label(group)
+    missing = _unavailable_models(card)
+    if not missing:
+        return label
+    ran = [m for m in _group_models(group) if _produced(card, m)]
+    if not ran:
+        return f"{label} — no model produced a value"
+    if "dcf" in missing:
+        # The group's label lists a DCF that produced nothing. Say what the
+        # value is actually made of, so nobody reads it as a full-model value.
+        return f"{label} — multiples only (DCF unavailable)"
+    return f"{label} — {', '.join(m.upper() for m in ran)} only"
+
+
+def _method_str_ar(card: dict) -> str:
+    """One short Arabic line for the page face: what the value is made of."""
+    missing = _unavailable_models(card)
+    if "dcf" in missing and any(_produced(card, m) for m in _group_models(card.get("valuation_group"))):
+        return "مضاعفات فقط — لا تدفق نقدي حر"
+    return _method_str(card)
 
 
 def _rate_str(card: dict) -> str:
@@ -182,7 +221,7 @@ def render_dashboard_card(ticker: str, current_price: float | None) -> str:
         ("Fair Value",  f"{_fmt(fv)} EGP", "#50d8d0"),
         ("Upside",      upside_str,         up_color),
         ("Range",       _range_str(card),   "#f0b840"),
-        ("Method",      _method_str(card),  "#8b8fa8"),
+        ("Method",      _method_str_ar(card),  "#8b8fa8"),
         ("Analyst (check)", _analyst_check_str(card), "#9c6fff"),
     ]
 

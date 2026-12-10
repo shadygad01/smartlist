@@ -22,16 +22,33 @@ from datetime import date
 DIVERGENCE_WARN = 0.25
 
 
-def _authority_price(ticker: str) -> tuple[float | None, str]:
+def _authority_price(ticker: str) -> tuple[float | None, str, str]:
+    """Return (price, quote_date, source) from a source we can name and date.
+
+    Two sources qualify. universe_snapshot.db covers the 27 constitutional
+    names, quoted by the scanner. quoted_prices.db covers the names we value
+    without trading them (PHAR and the peer-only names), quoted from the live
+    EGX scanner. Anything else has no price.
+    """
     try:
         from price_authority import get_current_price, get_price_date
 
         price = get_current_price(ticker)
         if price and price > 0:
-            return float(price), get_price_date(ticker)
+            return float(price), get_price_date(ticker), "price_authority:universe_snapshot.db"
     except Exception as exc:  # price_authority or DB unavailable
         print(f"[PriceSource] price_authority unavailable for {ticker}: {exc}")
-    return None, ""
+
+    try:
+        from valuation.quoted_prices import get_quoted_price
+
+        price, source, quote_date = get_quoted_price(ticker)
+        if price and price > 0:
+            return float(price), quote_date, source
+    except Exception as exc:
+        print(f"[PriceSource] quoted price store unavailable for {ticker}: {exc}")
+
+    return None, "", ""
 
 
 def resolve_current_price(
@@ -39,7 +56,7 @@ def resolve_current_price(
     provider_price: float | None = None,
 ) -> tuple[float | None, str, str]:
     """Return (price, source, as_of) for `ticker`."""
-    authority, authority_date = _authority_price(ticker)
+    authority, authority_date, authority_source = _authority_price(ticker)
 
     if authority:
         if provider_price and provider_price > 0:
@@ -50,7 +67,7 @@ def resolve_current_price(
                     f"{gap * 100:.0f}% away from the authoritative {authority:.2f} — "
                     "using the authoritative price"
                 )
-        return authority, "price_authority:universe_snapshot.db", authority_date
+        return authority, authority_source, authority_date
 
     # Fail closed. A provider price is not a price: for EGX symbols that field
     # has been weeks or months stale (PHAR 40.00 against a 99.32 close, MIPH

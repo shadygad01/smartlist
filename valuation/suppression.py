@@ -34,3 +34,16 @@ def suppression_reason(ticker: str) -> str:
 def card_allowed(ticker: str) -> bool:
     """Whether a valuation card for this ticker may reach the dashboard."""
     return not is_suppressed(ticker)
+
+
+def withheld_card(ticker: str) -> dict:
+    """The card a suppressed name shows: no number, the reason stated.
+
+    A holding must never vanish from the page because the engine cannot value
+    it. The card keeps its place in the order and says why it is empty.
+    """
+    return {
+        "ticker":          ticker,
+        "withheld":        True,
+        "withheld_reason": suppression_reason(ticker),
+    }

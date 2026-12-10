@@ -545,8 +545,15 @@ def save_analyst_consensus(
 
 
 def delete_valuation_outputs(conn: sqlite3.Connection, ticker: str) -> None:
-    """Remove publishable outputs when current data fails quality gates."""
-    for table in ("valuation_models", "valuation_history"):
+    """Remove publishable outputs when current data fails quality gates.
+
+    valuation_gates is included: a verdict is a result too. PHAR published
+    nothing after the fail-closed change, yet the gate row from the run that
+    used a stale 40.00 price stayed behind saying "passed, fair value 51.0937"
+    — a table that looks like results, holding a verdict on inputs we know were
+    wrong. Inputs are kept: they are the evidence of what was collected.
+    """
+    for table in ("valuation_models", "valuation_history", "valuation_gates"):
         conn.execute(f"DELETE FROM {table} WHERE ticker=?", (ticker,))
 
 

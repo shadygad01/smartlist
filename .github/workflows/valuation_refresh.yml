@@ -96,7 +96,9 @@ jobs:
 
       - name: Persist valuation.db to data branch
         run: |
-          bash ci/save_data.sh "chore: IVE valuation refresh $(date -u +%Y-%m-%d) [skip ci]"
+          # valuation.db is this workflow's to write; every other job is excluded
+          # from it by ci/save_data.sh so a concurrent scan cannot overwrite it.
+          DATA_EXCLUDE="" bash ci/save_data.sh "chore: IVE valuation refresh $(date -u +%Y-%m-%d) [skip ci]"
 
       - name: Trigger dashboard rebuild with fresh valuation data
         uses: peter-evans/repository-dispatch@v3

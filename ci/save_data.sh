@@ -16,12 +16,21 @@
 # Usage: bash ci/save_data.sh "commit message [skip ci]"
 # Env:   DATA_BRANCH        (default: data)
 #        DATA_FILES_LIST    (default: ci/data_files.txt)
+#        DATA_EXCLUDE       (default: valuation.db) space-separated paths this run
+#                           must never write. valuation.db has exactly one writer,
+#                           valuation_refresh.yml, which clears this. Every other
+#                           job holds whatever copy it checked out with, so a scan
+#                           committing it would replace a fresh valuation with an
+#                           older one: on 2026-12-10 a scan commit landed six
+#                           seconds after a valuation refresh and erased the
+#                           valuation it had just written.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA_BRANCH="${DATA_BRANCH:-data}"
 COMMIT_MSG="${1:-CI: data update [skip ci]}"
 LIST_FILE="${DATA_FILES_LIST:-$HERE/data_files.txt}"
+DATA_EXCLUDE="${DATA_EXCLUDE-valuation.db}"
 
 if [ ! -f "$LIST_FILE" ]; then
     echo "save_data: list file '$LIST_FILE' not found; nothing to save."
@@ -57,6 +66,9 @@ copy_files() {
         esac
         for match in $pat; do
             [ -e "$match" ] || continue
+            case " $DATA_EXCLUDE " in
+                *" $match "*) echo "save_data: skipping $match (DATA_EXCLUDE)"; continue ;;
+            esac
             if [ -d "$match" ]; then
                 mkdir -p "$WT/$match"
                 cp -rf "$match/." "$WT/$match/" 2>/dev/null || true

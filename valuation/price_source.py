@@ -8,8 +8,9 @@ discount, every history row and every "undervalued" label was computed against
 a price that no longer existed.
 
 PriceAuthority (universe_snapshot.db) is the system's single source of truth for
-current prices, refreshed by the daily scan. It wins whenever it has a value;
-the provider price is only a fallback, and any large disagreement is logged.
+current prices, refreshed by the daily scan. It is the only accepted source:
+the provider price is no longer a fallback, because a name with no authority
+row (PHAR, and every peer-only name) was being valued on a price months old.
 
 Never called during scanner execution.
 """
@@ -51,7 +52,16 @@ def resolve_current_price(
                 )
         return authority, "price_authority:universe_snapshot.db", authority_date
 
+    # Fail closed. A provider price is not a price: for EGX symbols that field
+    # has been weeks or months stale (PHAR 40.00 against a 99.32 close, MIPH
+    # 190.22 against 767.96), and a value computed against it is worse than no
+    # value at all, because it carries an upside percentage on a page the user
+    # reads. No authority row means no price, and no price means no valuation.
     if provider_price and provider_price > 0:
-        return float(provider_price), "yfinance:info (authority unavailable)", date.today().isoformat()
-
+        print(
+            f"[PriceSource] {ticker}: no authoritative price — refusing the "
+            f"provider price {float(provider_price):.2f} (unverified source and date)"
+        )
+    else:
+        print(f"[PriceSource] {ticker}: no authoritative price — no valuation")
     return None, "", ""

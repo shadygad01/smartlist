@@ -69,6 +69,7 @@ REAL_TERMINAL_GROWTH = 0.020
 MIN_SPREAD_OVER_GROWTH = 0.030
 
 MIN_OBS = 60            # weekly observations required for a company beta
+MAX_PANEL_AGE_DAYS = 30  # a panel older than this makes every beta a guess
 MIN_R2 = 0.02           # below this the regression explains nothing
 HISTORY_WINDOW_DAYS = 730   # two years of weekly returns
 
@@ -167,6 +168,32 @@ def load_price_panel(path: str | Path) -> dict[str, list[tuple[str, float]]]:
 
     _PANEL_CACHE[key] = panel
     return panel
+
+
+def panel_last_date(panel: dict[str, list[tuple[str, float]]] | None) -> tuple[str | None, int | None]:
+    """The newest date in the panel and how many days old it is.
+
+    A beta is a relationship measured over a window. When the window stops six
+    months ago the number is still arithmetically fine and no longer describes
+    the market the valuation is priced against, so the age is reported rather
+    than assumed.
+    """
+    if not panel:
+        return None, None
+    newest = None
+    for series in panel.values():
+        if not series:
+            continue
+        last = series[-1][0]
+        if newest is None or last > newest:
+            newest = last
+    if newest is None:
+        return None, None
+    try:
+        last_d = datetime.strptime(newest[:10], "%Y-%m-%d").date()
+    except ValueError:
+        return newest, None
+    return newest, (date.today() - last_d).days
 
 
 def _weekly_returns(series: list[tuple[str, float]]) -> list[tuple[str, float]]:
@@ -326,6 +353,14 @@ def build_cost_of_capital(
         risk_free = DEFAULT_RISK_FREE if risk_free < 0 else risk_free
         erp = DEFAULT_ERP if erp <= 0 else erp
 
+    # A stale panel silently weakens every beta, so its age is stated.
+    _panel_last, _panel_age = panel_last_date(panel)
+    if _panel_age is not None and _panel_age > MAX_PANEL_AGE_DAYS:
+        notes.append(
+            f"price panel ends {_panel_last} ({_panel_age} days old): betas are "
+            f"estimated on stale data"
+        )
+
     # Beta: company regression, then group median, then 1.0
     beta, beta_source = 1.0, "default 1.0 (no usable price history)"
     if panel:
@@ -342,6 +377,14 @@ def build_cost_of_capital(
             if gm is not None:
                 beta = gm
                 beta_source = f"median of {valuation_group} group estimates"
+
+    if beta_source.startswith("default 1.0") and _panel_last and (
+        _panel_age is not None and _panel_age > MAX_PANEL_AGE_DAYS
+    ):
+        # Say why there is no beta: the panel is stale, not the company.
+        beta_source = (
+            f"default 1.0 (price panel ends {_panel_last}, {_panel_age} days old)"
+        )
 
     # A beta is a slope, not a promise: keep it inside a range a reviewer can
     # defend rather than let a thin regression imply a 0.05 or a 2.5.

@@ -143,21 +143,36 @@ def _median(values: list[float]) -> float:
 def blend(
     group: str,
     results: dict[str, float | None],
+    floor_only: set[str] | None = None,
 ) -> dict:
     """Blend the models that apply to this group and report the spread.
 
-    Returns {value, low, high, used, excluded, single_model, spread_ratio}.
+    Returns {value, low, high, used, floors, excluded, single_model, spread_ratio}.
     value is None when fewer than two models produced a usable number: one
     model is a number, not a valuation, and the caller should withhold it.
+
+    floor_only names models kept out of the weighted value but left in the
+    range. A no-growth floor averaged into growth models is not a second
+    opinion: it answers a different question, and averaging it in manufactures
+    a spread that is not in the data.
     """
     weights = models_for(group)
+    floor_only = floor_only or set()
     excluded: list[dict] = []
+    floors: dict[str, float] = {}
 
     candidates: dict[str, float] = {}
     for model, weight in weights.items():
         value = results.get(model)
         if value is None or value <= 0:
             excluded.append({"model": model, "reason": "no value"})
+            continue
+        if model in floor_only:
+            floors[model] = value
+            excluded.append({
+                "model": model,
+                "reason": "floor only: a no-growth value is not blended with growth models",
+            })
             continue
         candidates[model] = value
 
@@ -175,13 +190,13 @@ def blend(
 
     if not candidates:
         return {"value": None, "low": None, "high": None,
-                "used": [], "excluded": excluded,
+                "used": [], "floors": {}, "excluded": excluded,
                 "single_model": False, "spread_ratio": None}
 
     total_w = sum(weights[m] for m in candidates)
     value = sum(candidates[m] * weights[m] for m in candidates) / total_w
 
-    low = min(candidates.values())
+    low = min(list(candidates.values()) + list(floors.values()))
     high = max(candidates.values())
 
     return {
@@ -189,6 +204,7 @@ def blend(
         "low": round(low, 4),
         "high": round(high, 4),
         "used": sorted(candidates),
+        "floors": dict(floors),
         "excluded": excluded,
         "single_model": len(candidates) == 1,
         "spread_ratio": round(high / low, 3) if low > 0 else None,

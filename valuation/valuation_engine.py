@@ -84,6 +84,24 @@ _WEIGHTS = {
 }
 
 
+EPV_FLOOR_GROWTH = 0.20
+
+
+def _trailing_revenue_growth(financials: list[dict]) -> float | None:
+    """Compound annual revenue growth over the stored years, or None."""
+    rows = [r for r in financials or [] if r.get("revenue") and r["revenue"] > 0]
+    if len(rows) < 2:
+        return None
+    first, last = rows[0], rows[-1]
+    years = len(rows) - 1
+    if years < 1 or first["revenue"] <= 0:
+        return None
+    try:
+        return (last["revenue"] / first["revenue"]) ** (1.0 / years) - 1.0
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
 def _weighted_fair_value(results: dict) -> float | None:
     """Compute a robust weighted value from at least three valid models.
 
@@ -338,7 +356,14 @@ def run_valuation(
             print(f"[ValuationEngine] {ticker}/{name}: {status_str} ({ms}ms)")
 
         # ── Fair value and the range the models actually produced ────────────────
-        blended = blend(group, results)
+        # A no-growth floor averaged into growth models manufactures a spread
+        # that is not in the data (ARCC: earnings power 32.46 against a DCF of
+        # 78.71 on revenue that grew 2.7x in four years). Keep it as the floor.
+        floor_only = set()
+        growth = _trailing_revenue_growth(financials)
+        if growth is not None and growth > EPV_FLOOR_GROWTH:
+            floor_only.add("earnings_power")
+        blended = blend(group, results, floor_only=floor_only)
         fair_value = blended["value"]
         if fair_value is None or blended["single_model"]:
             # One model is a number, not a valuation: withhold rather than

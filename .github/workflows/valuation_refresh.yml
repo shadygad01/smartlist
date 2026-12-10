@@ -52,6 +52,17 @@ jobs:
       - name: Install dependencies (includes yfinance)
         run: pip install -r requirements.lock.txt
 
+      - name: Refresh the price panel (two-year, DST-chunked)
+        run: |
+          # yfinance returns an empty frame for any window that crosses Cairo's
+          # DST switch (NonExistentTimeError), which is why the panel stopped
+          # updating in June and every beta was computed off a stale window.
+          # valuation/price_panel.py fetches in chunks that never cross a
+          # boundary computed for the range, and writes nothing if any chunk
+          # fails. On failure it keeps the existing panel only while that panel
+          # still passes the engine's own 30-day age gate.
+          python -m valuation.price_panel
+
       - name: Initialize valuation.db schema
         run: python -m valuation.valuation_scheduler --init-db
 

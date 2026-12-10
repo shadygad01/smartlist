@@ -33,6 +33,7 @@ from valuation.model_selection import blend, models_for, valuation_group
 from valuation.peer_multiples import compute_peer_multiples, multiples_for
 from valuation.inputs import build_snapshot, save_snapshot
 from valuation import db as _db
+from valuation.suppression import is_suppressed, suppression_reason
 
 _DB = Path(__file__).parent.parent / "valuation.db"
 _PRICE_PANEL_PATH = Path(__file__).parent.parent / "egypt_stocks_5yr_data_updated.csv"
@@ -169,6 +170,12 @@ def run_valuation(
     This function is the only public API of the engine.
     Never called during scanner execution.
     """
+    if is_suppressed(ticker):
+        # Not a gate failure: the model has no defensible inputs for this name.
+        # Say so in the run log and publish nothing.
+        print(f"[ValuationEngine] {ticker}: SUPPRESSED — {suppression_reason(ticker)}")
+        return None
+
     print(f"[ValuationEngine] Running models for {ticker}")
     conn = sqlite3.connect(str(_DB))
     conn.row_factory = sqlite3.Row

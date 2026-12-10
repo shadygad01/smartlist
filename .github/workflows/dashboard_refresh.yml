@@ -168,17 +168,5 @@ jobs:
           keep_files: false
           commit_message: Deploy EGX Command Center [skip ci]
 
-      - name: FTP Deploy to Custom Server (162.245.186.123)
-        env:
-          FTP_SERVER: ${{ secrets.INTERSERVER_FTP_SERVER }}
-        if: "${{ env.FTP_SERVER != '' }}"
-        continue-on-error: true
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.INTERSERVER_FTP_SERVER }}
-          username: ${{ secrets.INTERSERVER_FTP_USERNAME }}
-          password: ${{ secrets.INTERSERVER_FTP_PASSWORD }}
-          local-dir: ./web_deploy/
-          server-dir: ${{ secrets.INTERSERVER_FTP_DIR || './public_html/smartlist/' }}
 
 

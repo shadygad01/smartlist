@@ -14,6 +14,19 @@ function upsideColor(pct: number | null | undefined): string {
 }
 
 function ValuationRow({ ticker, card, currentPrice }: { ticker: string; card: ValuationCard; currentPrice?: number }) {
+  if (card.withheld) {
+    return (
+      <tr style={{ borderBottom: '1px solid #1a2040' }}>
+        <td className="font-mono font-bold" style={{ padding: '9px 10px', color: '#ffffff', whiteSpace: 'nowrap' }}>
+          {ticker}
+        </td>
+        <td className="font-mono" colSpan={6} style={{ padding: '9px 10px', color: '#8b8fa8', fontSize: '11px' }}>
+          fair value withheld — {card.withheld_reason || 'no defensible inputs'}
+        </td>
+      </tr>
+    );
+  }
+
   const fv = card.weighted_fair_value;
   const upside = (fv != null && currentPrice != null && currentPrice > 0)
     ? ((fv - currentPrice) / currentPrice) * 100

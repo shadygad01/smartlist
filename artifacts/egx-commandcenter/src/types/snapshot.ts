@@ -165,6 +165,10 @@ export interface ValuationCard {
   analyst_consensus_price: number | null;
   last_stmt_year: number | null;
   last_stmt_quarter?: string | null;
+  // Set when the engine declines to value the name at all. The card stays on
+  // the page with no number and the reason, so a holding never disappears.
+  withheld?: boolean;
+  withheld_reason?: string | null;
 }
 
 export interface EventTimelineItem {

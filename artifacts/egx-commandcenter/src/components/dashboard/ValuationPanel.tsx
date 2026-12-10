@@ -30,20 +30,27 @@ export default function ValuationPanel({
     // have been: a holding that silently loses its valuation is worse than a
     // stated gap.
     return (
-      <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', backgroundColor: 'rgba(255,255,255,0.02)' }}>
-        <div className="w-full flex items-start justify-between gap-2 px-5 py-2.5">
+      <div
+        style={{ borderTop: '1px solid rgba(255,255,255,0.06)', backgroundColor: 'rgba(255,255,255,0.02)' }}
+        title={valuation.withheld_reason || undefined}
+      >
+        <div className="w-full flex items-center justify-between gap-2 px-5 py-2.5">
           <div className="flex items-center gap-2">
             <span className="font-mono" style={{ fontSize: '9px', color: '#8b8fa8', letterSpacing: '0.07em' }}>INSTITUTIONAL VALUATION</span>
             <span
               className="font-mono px-2 py-0.5 rounded"
               style={{ fontSize: '9px', color: '#eab308', backgroundColor: 'rgba(234,179,8,0.1)', border: '1px solid rgba(234,179,8,0.3)' }}
             >
-              WITHHELD
+              محجوب
             </span>
           </div>
         </div>
-        <p className="font-mono px-5 pb-2.5" style={{ fontSize: '9px', color: '#8b8fa8', lineHeight: 1.5 }}>
-          {valuation.withheld_reason || 'No fair value is published for this name.'}
+        <p
+          dir="rtl"
+          className="px-5 pb-2.5"
+          style={{ fontSize: '11px', color: '#8b8fa8', lineHeight: 1.6 }}
+        >
+          {valuation.withheld_reason_ar || 'لا تُنشَر قيمة عادلة لهذا السهم.'}
         </p>
       </div>
     );

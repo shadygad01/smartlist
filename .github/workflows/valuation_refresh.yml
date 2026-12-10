@@ -109,6 +109,21 @@ jobs:
           # from it by ci/save_data.sh so a concurrent scan cannot overwrite it.
           DATA_EXCLUDE="" bash ci/save_data.sh "chore: IVE valuation refresh $(date -u +%Y-%m-%d) [skip ci]"
 
+      - name: Verify the persisted panel is the panel this run computed on
+        run: |
+          # Computing on a fresh panel and leaving the old one on the data branch
+          # is the same silent failure as the frozen panel itself: the next run
+          # starts from the stale copy. Compare the two and fail on a mismatch.
+          computed=$(tail -1 egypt_stocks_5yr_data_updated.csv | cut -d, -f1)
+          git fetch --depth=1 origin "+refs/heads/data:refs/remotes/origin/data"
+          persisted=$(git show origin/data:egypt_stocks_5yr_data_updated.csv | tail -1 | cut -d, -f1)
+          echo "panel this run computed on: $computed"
+          echo "panel on the data branch:   $persisted"
+          if [ "$computed" != "$persisted" ]; then
+            echo "::error::the data branch holds a panel ending $persisted while this run computed on $computed"
+            exit 1
+          fi
+
       - name: Trigger dashboard rebuild with fresh valuation data
         uses: peter-evans/repository-dispatch@v3
         with:

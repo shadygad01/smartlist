@@ -56,22 +56,20 @@ jobs:
         run: python -m valuation.valuation_scheduler --init-db
 
       - name: Run IVE valuation scheduler
+        env:
+          TICKERS: ${{ github.event.inputs.tickers }}
         run: |
-          if [ -n "${{ github.event.inputs.tickers }}" ]; then
-            # Run specific tickers from manual input
-            echo "Running valuation for: ${{ github.event.inputs.tickers }}"
-            python3 - <<PYEOF
-          import sys
-          sys.path.insert(0, '.')
-          from valuation.valuation_scheduler import run_ticker, init_database
-          init_database()
-          tickers = [t.strip() for t in "${{ github.event.inputs.tickers }}".split(',') if t.strip()]
-          for ticker in tickers:
-              ok, stats = run_ticker(ticker)
-              print(f"{'OK' if ok else 'FAIL'}: {ticker}")
-          PYEOF
+          # Both paths go through run_all. It collects the peer statements and
+          # prices before valuing anything, which is what makes a sector median
+          # real. A manual run used to loop run_ticker inline and skip that
+          # step, so a re-run valued the ticker against the whole-market
+          # fallback and the peer set looked like it had not worked (PHAR,
+          # run 47662881844).
+          if [ -n "${TICKERS:-}" ]; then
+            echo "Running valuation for: $TICKERS"
+            mapfile -t LIST < <(printf '%s' "$TICKERS" | tr ',' '\n' | sed '/^[[:space:]]*$/d')
+            python -m valuation.valuation_scheduler "${LIST[@]}"
           else
-            # Run all 27 constitutional tickers
             echo "Running valuation for all constitutional tickers"
             python -m valuation.valuation_scheduler
           fi

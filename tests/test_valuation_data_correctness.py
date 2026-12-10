@@ -272,10 +272,17 @@ class TestPriceSource:
         assert source.startswith("price_authority")
         assert as_of == "2026-12-04"
 
-    def test_provider_price_used_when_authority_is_empty(self, monkeypatch):
+    def test_no_authority_price_means_no_price(self, monkeypatch):
+        """This test used to assert the opposite, and that assertion was the bug.
+
+        ORAS quoted at 71.05 against a 738 close, PHAR at 40.00 against 99.32:
+        both had no authority row, both fell back to the provider field, and
+        both were published with an upside computed from a price months old.
+        A provider price the code cannot verify is not a price.
+        """
         monkeypatch.setattr(price_authority, "get_current_price", lambda t: None)
 
         price, source, _ = resolve_current_price("ORAS.CA", 71.05)
 
-        assert price == 71.05
-        assert "yfinance" in source
+        assert price is None
+        assert source == ""

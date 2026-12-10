@@ -136,6 +136,21 @@ def _scenarios(fair_value: float, results: dict) -> tuple[float, float, float]:
     return round(bear, 4), fair_value, round(bull, 4)
 
 
+def _dcf_reason(args) -> str:
+    """The specific input that stopped the DCF, not just "returned None"."""
+    forecasts = args[1] if len(args) > 1 else []
+    fcfs = [f.get("fcf") for f in (forecasts or [])]
+    if not fcfs:
+        return "DCF: no forecast free cash flow could be built"
+    if any(v is None for v in fcfs):
+        return "DCF: free cash flow missing from the statement"
+    if all(v < 0 for v in fcfs):
+        return f"DCF: free cash flow negative in every forecast year ({fcfs[-1]:,.0f})"
+    if fcfs[-1] < 0:
+        return "DCF: terminal-year free cash flow negative"
+    return "DCF: equity value negative after the net-debt bridge"
+
+
 def _run_model(name: str, fn, *args) -> tuple[float | None, bool, str, float]:
     """
     Execute one valuation model function, returning (value, success, reason, ms).
@@ -147,6 +162,10 @@ def _run_model(name: str, fn, *args) -> tuple[float | None, bool, str, float]:
         ms = round((time.perf_counter() - t0) * 1000, 2)
         if value is not None and value > 0:
             return value, True, "OK", ms
+        if name == "dcf":
+            # "returned None" tells a reader nothing about which input was
+            # missing. Name it, so the record says why the DCF is blank.
+            return None, False, _dcf_reason(args), ms
         return None, False, "model returned None or non-positive", ms
     except Exception as exc:
         ms = round((time.perf_counter() - t0) * 1000, 2)

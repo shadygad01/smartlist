@@ -27,6 +27,11 @@ export default function ValuationPanel({
   const fv = valuation.weighted_fair_value;
   if (fv == null) return null;
 
+  // The range the models produced; older snapshots only carry the bull/base/bear
+  // aliases, which hold the same high/fair/low numbers.
+  const rangeHigh  = valuation.range_high ?? valuation.bull_case ?? null;
+  const rangeLow   = valuation.range_low ?? valuation.bear_case ?? null;
+
   const upside     = _pct(fv, currentPrice);
   const mos        = _mos(fv, currentPrice);
   const upsideNum  = currentPrice ? ((fv - currentPrice) / currentPrice) * 100 : 0;
@@ -49,6 +54,9 @@ export default function ValuationPanel({
           </span>
           <span className="font-mono font-bold" style={{ fontSize: '9px', color: upsideColor }}>
             {upside}
+          </span>
+          <span className="font-mono" style={{ fontSize: '8px', color: '#8b8fa8' }}>
+            valued {valuation.valuation_date}
           </span>
         </div>
         {collapsed
@@ -85,7 +93,7 @@ export default function ValuationPanel({
               <p className="font-mono font-bold tabular-nums" style={{ fontSize: '14px', color: upsideColor }}>
                 {upside}
               </p>
-              <p className="font-mono" style={{ fontSize: '8px', color: '#8b8fa8' }}>vs current</p>
+              <p className="font-mono" style={{ fontSize: '8px', color: '#8b8fa8' }}>vs current price</p>
             </div>
             <div>
               <p className="font-mono" style={{ fontSize: '8px', color: '#8b8fa8', letterSpacing: '0.07em', marginBottom: '2px' }}>MARGIN OF SAFETY</p>
@@ -95,15 +103,15 @@ export default function ValuationPanel({
               <p className="font-mono" style={{ fontSize: '8px', color: '#8b8fa8' }}>vs fair value</p>
             </div>
             <div>
-              <p className="font-mono" style={{ fontSize: '8px', color: '#8b8fa8', letterSpacing: '0.07em', marginBottom: '2px' }}>SCENARIOS</p>
+              <p className="font-mono" style={{ fontSize: '8px', color: '#8b8fa8', letterSpacing: '0.07em', marginBottom: '2px' }}>MODEL RANGE</p>
               <p className="font-mono tabular-nums" style={{ fontSize: '10px', color: '#10b981' }}>
-                ▲ {valuation.bull_case != null ? valuation.bull_case.toFixed(2) : '—'}
+                ▲ {rangeHigh != null ? rangeHigh.toFixed(2) : '—'}
               </p>
               <p className="font-mono tabular-nums" style={{ fontSize: '10px', color: '#f0b840' }}>
-                ◆ {valuation.base_case != null ? valuation.base_case.toFixed(2) : '—'}
+                ◆ {fv.toFixed(2)}
               </p>
               <p className="font-mono tabular-nums" style={{ fontSize: '10px', color: '#ef4444' }}>
-                ▼ {valuation.bear_case != null ? valuation.bear_case.toFixed(2) : '—'}
+                ▼ {rangeLow != null ? rangeLow.toFixed(2) : '—'}
               </p>
             </div>
           </div>

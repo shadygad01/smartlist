@@ -578,7 +578,15 @@ def write_presentation_snapshot_json(snap: "PresentationSnapshot", build_hash: s
     _valuation: dict = {}
     try:
         from valuation.db import get_valuation_card as _get_vc
+        from valuation.suppression import card_allowed as _card_allowed
+        from valuation.suppression import suppression_reason as _supp_reason
         for _u in snap.universe_snapshot:
+            if not _card_allowed(_u["ticker"]):
+                # An old row may still sit in valuation.db; it must not reach
+                # the page once the name is suppressed.
+                print(f"[PresentationSnapshot] valuation card suppressed: "
+                      f"{_u['ticker']} — {_supp_reason(_u['ticker'])}")
+                continue
             _vc = _get_vc(_u["ticker"])
             if _vc:
                 _valuation[_u["ticker"]] = _vc

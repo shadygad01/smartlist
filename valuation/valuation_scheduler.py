@@ -362,6 +362,14 @@ def _build_peer_multiples() -> dict | None:
     normal price resolution path.
     """
     conn = sqlite3.connect(str(_DB_PATH))
+    # Without the row factory every row arrives as a tuple, dict(row) raises,
+    # the except below swallows it, and this function returns None. The engine
+    # then silently falls back to the medians it can rebuild from valuation
+    # history alone — which never contains a peer-only name, so every group
+    # looked like it had fewer than three peers and the market median was used.
+    # That is why PHAR still showed "market (fewer than 3 peers)" after the
+    # peer collection started working.
+    conn.row_factory = sqlite3.Row
     try:
         prices = {}
         for row in conn.execute(

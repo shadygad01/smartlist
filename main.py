@@ -1720,7 +1720,8 @@ def _get_position_bq(symbol: str, db_path: str = "egx_research.db") -> dict | No
 def send_telegram_alerts(results, snap=None):
     """Constitutional Morning Brief V2 — delegates to telegram.py. Accepts pre-built snap."""
     from telegram import send_morning_brief
-    date_str = now_cairo().strftime("%d %b %Y")
+    # ISO date: telegram.py formats it in Arabic and passes anything else through raw.
+    date_str = today_cairo().isoformat()
     send_morning_brief(date_str, snap)  # snap=None → telegram.py builds it (fallback only)
 
 

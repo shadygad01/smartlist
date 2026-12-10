@@ -14,7 +14,7 @@ from valuation.valuation_engine import run_valuation
 
 
 def test_no_authority_row_means_no_price_even_with_a_provider_price(monkeypatch):
-    monkeypatch.setattr(price_source, "_authority_price", lambda ticker: (None, ""))
+    monkeypatch.setattr(price_source, "_authority_price", lambda ticker: (None, "", ""))
     price, source, as_of = price_source.resolve_current_price("PHAR.CA", 40.0)
     assert price is None
     assert source == ""
@@ -22,7 +22,7 @@ def test_no_authority_row_means_no_price_even_with_a_provider_price(monkeypatch)
 
 
 def test_the_authority_price_wins_over_a_stale_provider_price(monkeypatch):
-    monkeypatch.setattr(price_source, "_authority_price", lambda ticker: (99.32, "2026-12-09"))
+    monkeypatch.setattr(price_source, "_authority_price", lambda ticker: (99.32, "2026-12-09", "price_authority:universe_snapshot.db"))
     price, source, as_of = price_source.resolve_current_price("PHAR.CA", 40.0)
     assert price == pytest.approx(99.32)
     assert source == "price_authority:universe_snapshot.db"

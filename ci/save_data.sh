@@ -16,7 +16,8 @@
 # Usage: bash ci/save_data.sh "commit message [skip ci]"
 # Env:   DATA_BRANCH        (default: data)
 #        DATA_FILES_LIST    (default: ci/data_files.txt)
-#        DATA_EXCLUDE       (default: valuation.db) space-separated paths this run
+#        DATA_EXCLUDE       (default: valuation.db egypt_stocks_5yr_data_updated.csv)
+#                           space-separated paths this run
 #                           must never write. valuation.db has exactly one writer,
 #                           valuation_refresh.yml, which clears this. Every other
 #                           job holds whatever copy it checked out with, so a scan
@@ -30,7 +31,13 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA_BRANCH="${DATA_BRANCH:-data}"
 COMMIT_MSG="${1:-CI: data update [skip ci]}"
 LIST_FILE="${DATA_FILES_LIST:-$HERE/data_files.txt}"
-DATA_EXCLUDE="${DATA_EXCLUDE-valuation.db}"
+# Single-writer artifacts. Every other job holds whatever copy it checked out
+# with, and restoring then committing it back replaces a fresh file with a stale
+# one: on 2026-12-10 a scan commit landed minutes after the valuation refresh
+# and put the panel that ends 2026-06-04 back over the refreshed one, which is
+# the same failure that hit valuation.db six seconds after a refresh earlier
+# that day. valuation_refresh.yml is the writer for both and clears this.
+DATA_EXCLUDE="${DATA_EXCLUDE-valuation.db egypt_stocks_5yr_data_updated.csv}"
 
 if [ ! -f "$LIST_FILE" ]; then
     echo "save_data: list file '$LIST_FILE' not found; nothing to save."

@@ -247,6 +247,162 @@ def _opp_line(e: dict) -> str:
     )
 
 
+
+# ── Valuation note and withheld names ─────────────────────────────────────────
+# The brief used to carry no valuation data at all, so a name the model could
+# not value simply vanished from it, which reads exactly like a name that does
+# not exist. Two additions fix that: one line saying the model was rebuilt and
+# what moved most, and one line per withheld name saying why, with the numbers.
+
+_VALUATION_DB = _BASE / "valuation.db"
+
+# Below this, a move is noise rather than news.
+_NOTE_MIN_MOVE_PCT = 1.0
+_NOTE_MAX_NAMES    = 3
+
+
+def _valuation_note_line(db_path=None) -> str:
+    """One Arabic line naming the biggest fair-value moves since the last run.
+
+    Empty when there is no earlier run to compare against: the note claims the
+    model was rebuilt and names what moved, and neither claim is available on
+    a first run.
+    """
+    import sqlite3
+    path = db_path or _VALUATION_DB
+    try:
+        conn = sqlite3.connect(str(path))
+    except Exception:
+        return ""
+    try:
+        dates = [r[0] for r in conn.execute(
+            "SELECT DISTINCT date FROM valuation_history ORDER BY date DESC LIMIT 2"
+        )]
+        if len(dates) < 2:
+            return ""
+        today, prev = dates[0], dates[1]
+        cur = {r[0]: r[1] for r in conn.execute(
+            "SELECT ticker, fair_value FROM valuation_history WHERE date=?", (today,)
+        )}
+        old = {r[0]: r[1] for r in conn.execute(
+            "SELECT ticker, fair_value FROM valuation_history WHERE date=?", (prev,)
+        )}
+    except Exception:
+        return ""
+    finally:
+        conn.close()
+
+    moves = []
+    for t, v in cur.items():
+        o = old.get(t)
+        if not v or not o or o <= 0:
+            continue
+        pct = (v / o - 1.0) * 100.0
+        if abs(pct) >= _NOTE_MIN_MOVE_PCT:
+            moves.append((abs(pct), t, v, o))
+    if not moves:
+        return ""
+    moves.sort(reverse=True)
+    parts = []
+    for _pct, t, v, o in moves[:_NOTE_MAX_NAMES]:
+        parts.append(f"{_ticker(t)} {v:.2f} (كان {o:.2f})")
+    return "الموديل اتبنى من جديد النهاردة — أكتر اللي اتحركوا: " + "، ".join(parts)
+
+
+def _withheld_reason_ar(reason: str) -> str:
+    """Turn a stored withhold reason into one short Arabic line.
+
+    The stored form is "<code>|<detail>", and the detail carries the model
+    values. Naming those numbers is the point: "withheld" alone tells a reader
+    a number exists without telling them the two answers disagreed.
+    """
+    code, _, detail = (reason or "").partition("|")
+    detail = detail.strip()
+
+    nums, floor = [], None
+    for token in detail.split():
+        if token.startswith("floor="):
+            vals = [x for x in token[6:].split(",") if x]
+            if vals:
+                floor = vals[0]
+                nums.extend(vals)
+        elif "=" in token:
+            nums.append(token.split("=", 1)[1])
+
+    if code == "only_one_model":
+        used = nums[0] if nums else ""
+        if floor:
+            try:
+                hi = max(float(x) for x in nums)
+                lo = min(float(x) for x in nums)
+                gap = hi / lo if lo > 0 else None
+            except ValueError:
+                gap = None
+            gap_txt = f"، الفرق {gap:.1f} مرة" if gap else ""
+            return (f"محجوب: نموذج واحد فقط يعطي قيمة {used}، "
+                    f"وقيمة بدون نمو {floor}{gap_txt}")
+        return f"محجوب: نموذج واحد فقط يعطي قيمة {used}"
+    if code == "no_usable_model":
+        return "محجوب: مفيش نموذج طلع قيمة صالحة"
+    if code == "stale_statements":
+        year = detail.split("=", 1)[1] if "=" in detail else ""
+        return f"محجوب: آخر قوائم مالية {year}، قديمة" if year else "محجوب: آخر قوائم مالية قديمة"
+    if code in ("no_core_data", "no_financials"):
+        return "محجوب: بيانات مالية غير كافية"
+    return "محجوب: مفيش قيمة منشورة"
+
+
+def _withheld_lines(rows: dict, db_path=None) -> list:
+    """One Arabic line per name the model could not value, and why.
+
+    Two sources, because there are two ways a name ends up without a value:
+    the suppression list (a standing decision that the inputs cannot support a
+    claim) and the withhold reasons the engine now records per run.
+    """
+    import sqlite3
+    out = []
+    seen = set()
+
+    try:
+        from valuation.suppression import SUPPRESSED
+        for ticker, sup in SUPPRESSED.items():
+            t = _ticker(ticker)
+            price = float((rows.get(t) or {}).get("current_price") or 0)
+            head = f"• {t} {price:.2f} — " if price else f"• {t} — "
+            out.append(head + sup.short_ar)
+            seen.add(t)
+    except Exception:
+        pass
+
+    path = db_path or _VALUATION_DB
+    try:
+        conn = sqlite3.connect(str(path))
+        try:
+            latest = conn.execute(
+                "SELECT MAX(valuation_date) FROM valuation_model_status WHERE model='withheld'"
+            ).fetchone()
+            latest = latest[0] if latest else None
+            recorded = list(conn.execute(
+                "SELECT ticker, reason FROM valuation_model_status "
+                "WHERE model='withheld' AND valuation_date=? ORDER BY ticker",
+                (latest,),
+            )) if latest else []
+        finally:
+            conn.close()
+    except Exception:
+        recorded = []
+
+    for ticker, reason in recorded:
+        t = _ticker(ticker)
+        if t in seen:
+            continue
+        price = float((rows.get(t) or {}).get("current_price") or 0)
+        head = f"• {t} {price:.2f} — " if price else f"• {t} — "
+        out.append(head + _withheld_reason_ar(reason))
+        seen.add(t)
+    return out
+
+
 def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
     """Build the Telegram morning brief: three sections, one screen, Arabic only."""
     scan_hm    = snap.last_scan_ts[11:16] if snap.last_scan_ts else "--:--"
@@ -262,6 +418,11 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
         _ar_market_status(snap.market_status),
         "",
     ]
+
+    note = _valuation_note_line()
+    if note:
+        lines.append(note)
+        lines.append("")
 
     # ── 1. Entry signals ──────────────────────────────────────────────────────
     lines.append(f"*أسهم أعطت إشارة دخول ({len(eligible)})*")
@@ -306,6 +467,12 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
     else:
         lines.append("مفيش — مفيش سهم كان تحت الدخول وطلع فوقه")
     lines.append("")
+
+    withheld = _withheld_lines(rows)
+    if withheld:
+        lines.append("*أسهم محجوبة*")
+        lines.extend(withheld)
+        lines.append("")
 
     footer = f"البيانات: مسح {scan_hm}"
     if session_ar:

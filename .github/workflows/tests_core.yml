@@ -8,17 +8,9 @@ name: Tests — core gate
 # tests/test_ive_ui_regression.py, and the rest of the suite needs live data
 # that a pull request does not have.
 #
-# What runs here: the tests that need no live data, named explicitly so the
-# set cannot grow or shrink by accident.
-#   tests/test_telegram_brief_sections.py      brief shape and numbers
-#   tests/test_entry_reference_expiry.py       entry reference expiry
-#   tests/test_production_snapshot_schema.py   producer rules vs their schema
-#   tests/test_delivery_record_ordering.py     guard record saved before the gate
-#   tests/test_brief_sender_date.py            sender path passes an ISO date
-#   tests/test_valuation_data_correctness.py   units, price source, sanity gates
-#   tests/test_valuation_framework.py          peer multiples, snapshots
-#   tests/test_valuation_withholding.py        a rejected value is never saved
-#   tests/test_peer_universe.py                peer lists meet the minimum or say so
+# What runs here: the tests that need no live data. The list lives in
+# ci/core_tests.sh, because the post-merge guard (main_guard.yml) runs the same
+# gate on every push to main and the two must not drift apart.
 #
 # What does NOT run here, deliberately and visibly: the data-dependent tests.
 # They need the data branch's artifacts and currently fail on a bare checkout
@@ -57,16 +49,7 @@ jobs:
       - name: Run the tests that need no live data
         run: |
           set -o pipefail
-          python -m pytest -q -p no:cacheprovider \
-            tests/test_telegram_brief_sections.py \
-            tests/test_entry_reference_expiry.py \
-            tests/test_production_snapshot_schema.py \
-            tests/test_delivery_record_ordering.py \
-            tests/test_brief_sender_date.py \
-            tests/test_valuation_data_correctness.py \
-            tests/test_valuation_framework.py \
-            tests/test_valuation_withholding.py \
-            tests/test_peer_universe.py 2>&1 | tee /tmp/pytest.log
+          bash ci/core_tests.sh 2>&1 | tee /tmp/pytest.log
           {
             echo "### Core tests (no live data)"
             echo '```'

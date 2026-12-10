@@ -56,7 +56,11 @@ class YFinanceNormalizer:
 
     # Income statement: canonical_field → [yfinance row labels in priority order]
     _INC: dict[str, list[str]] = {
-        "revenue":          ["Total Revenue", "Revenue"],
+        # The provider labels EGX revenue "Operating Revenue" (PHAR 7.591bn,
+        # MIPH 6.438bn, NIPH 1.290bn, MCRO 0.730bn FY2025), so a revenue row
+        # that only looked for "Total Revenue" stored None for four of the five
+        # pharma names and the gap was read as a missing source line.
+        "revenue":          ["Total Revenue", "Operating Revenue", "Revenue"],
         "gross_profit":     ["Gross Profit"],
         "operating_income": ["Operating Income", "Operating Profit", "EBIT"],
         "ebit":             ["EBIT", "Operating Income"],

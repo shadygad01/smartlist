@@ -118,3 +118,57 @@ def test_a_sane_value_does_publish(db, monkeypatch):
     assert result is not None
     history = _rows(db, "SELECT fair_value FROM valuation_history WHERE ticker=?", (TICKER,))
     assert len(history) == 1 and history[0]["fair_value"] == pytest.approx(120.0)
+
+
+# ── Suppression: a name the model cannot value at all ────────────────────────
+
+def test_a_suppressed_name_writes_nothing(db, monkeypatch):
+    """Suppression must stop the run before any model or row is produced."""
+    # If suppression leaked, this sane stub would publish a value.
+    _stub_engine(monkeypatch, 120.0)
+    monkeypatch.setattr(engine, "is_suppressed", lambda t: t.upper() == TICKER)
+
+    result = engine.run_valuation(TICKER, current_price=100.0, price_source="test",
+                                  price_date=date.today().isoformat(), peer_multiples={},
+                                  price_panel={})
+
+    assert result is None
+    assert _rows(db, "SELECT * FROM valuation_history WHERE ticker=?", (TICKER,)) == []
+    assert _rows(db, "SELECT * FROM valuation_models WHERE ticker=?", (TICKER,)) == []
+
+
+def test_orasc_is_suppressed_and_says_why():
+    """ORAS publishes no value until contractors have a real peer set."""
+    from valuation.suppression import card_allowed, is_suppressed, suppression_reason
+
+    assert is_suppressed("ORAS.CA")
+    assert card_allowed("ORAS.CA") is False
+    reason = suppression_reason("ORAS.CA")
+    assert "peer" in reason.lower()
+    assert "2026-12-10" in reason, "a suppression carries the date it was added"
+
+
+def test_every_suppression_is_auditable():
+    """A suppression with no reason is a hole nobody can review."""
+    from valuation.suppression import SUPPRESSED
+
+    for ticker, reason in SUPPRESSED.items():
+        assert ticker.endswith(".CA"), ticker
+        assert len(reason) > 40, f"{ticker} needs a real reason"
+
+
+def test_an_ordinary_name_is_not_suppressed():
+    from valuation.suppression import card_allowed
+
+    assert card_allowed("COMI.CA") is True
+
+
+def test_a_suppressed_name_keeps_its_place_with_no_number():
+    """The card stays on the page: no fair value, the reason stated."""
+    from valuation.suppression import withheld_card
+
+    card = withheld_card("ORAS.CA")
+    assert card["ticker"] == "ORAS.CA"
+    assert card["withheld"] is True
+    assert "weighted_fair_value" not in card, "a withheld card carries no number"
+    assert "peer" in card["withheld_reason"].lower()

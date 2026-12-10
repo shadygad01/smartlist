@@ -88,7 +88,7 @@ function EventCard({
             <R2ProgressBar value={evt.constitutional_r2 / 100} color="var(--signal-reaccum)" height={3} />
           </div>
           {dna && dna.constitutional_memory_hits > 0 && <SeenBeforePanel dna={dna} mpi={mpi} />}
-          {valuation && valuation.weighted_fair_value != null && (
+          {valuation && (valuation.weighted_fair_value != null || valuation.withheld) && (
             <ValuationPanel valuation={valuation} currentPrice={evt.current_price} />
           )}
         </div>

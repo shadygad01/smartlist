@@ -20,8 +20,13 @@ function ValuationRow({ ticker, card, currentPrice }: { ticker: string; card: Va
         <td className="font-mono font-bold" style={{ padding: '9px 10px', color: '#ffffff', whiteSpace: 'nowrap' }}>
           {ticker}
         </td>
-        <td className="font-mono" colSpan={6} style={{ padding: '9px 10px', color: '#8b8fa8', fontSize: '11px' }}>
-          fair value withheld — {card.withheld_reason || 'no defensible inputs'}
+        <td
+          colSpan={6}
+          dir="rtl"
+          title={card.withheld_reason || undefined}
+          style={{ padding: '9px 10px', color: '#8b8fa8', fontSize: '11px' }}
+        >
+          {card.withheld_reason_ar || 'القيمة محجوبة'}
         </td>
       </tr>
     );

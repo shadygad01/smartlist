@@ -1,0 +1,125 @@
+name: Main guard (revert on red)
+
+# Why this exists: main has no ruleset. Adding one needs an account
+# re-authentication, so nothing stops a red commit from landing there and
+# staying there while nobody is looking.
+#
+# This runs the same core gate on every push to main. If the gate fails, it
+# re-runs once (a flaky test is not a reason to revert someone's work), and if
+# it fails again it reverts that commit and opens an issue naming the commit
+# and the failing tests.
+#
+# Weaker than a blocked merge: the bad commit sits on main for a few minutes.
+# Stronger than a promise: it does not need anyone to notice.
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: main-guard
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Core gate on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install pytest jsonschema
+          pip install -r requirements.lock.txt || true
+
+      - name: Run the core gate
+        id: gate
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash ci/core_tests.sh 2>&1 | tee /tmp/pytest.log
+
+      - name: Re-run once before calling it red
+        id: retry
+        if: steps.gate.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          bash ci/core_tests.sh 2>&1 | tee /tmp/pytest-retry.log
+
+      - name: Revert the failing commit
+        id: revert
+        if: steps.gate.outcome == 'failure' && steps.retry.outcome == 'failure'
+        env:
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git config user.name  "smartlist guard"
+          git config user.email "guard@users.noreply.github.com"
+          git fetch --quiet origin main
+          head=$(git rev-parse origin/main)
+          if [ "$head" != "$SHA" ]; then
+            echo "origin/main moved to $head since this run started; not reverting"
+            echo "reverted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          subject=$(git log -1 --pretty=%s "$SHA")
+          case "$subject" in
+            Revert\ *)
+              echo "head is already a revert; not reverting again"
+              echo "reverted=false" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
+          if ! git revert --no-edit "$SHA"; then
+            echo "::error::revert of $SHA did not apply cleanly"
+            echo "reverted=false" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+          git push --quiet origin HEAD:main
+          echo "reverted=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open an issue naming the commit and the failing check
+        if: steps.gate.outcome == 'failure' && steps.retry.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ github.sha }}
+          REVERTED: ${{ steps.revert.outputs.reverted }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          subject=$(git log -1 --pretty=%s "$SHA")
+          author=$(git log -1 --pretty=%an "$SHA")
+          failed=$(grep -E '^(FAILED|ERROR) ' /tmp/pytest-retry.log | head -20 || true)
+          if [ -z "$failed" ]; then failed=$(tail -n 20 /tmp/pytest-retry.log); fi
+          {
+            echo "The core gate failed on main, twice in a row. The first failure was re-run before anything was reverted."
+            echo
+            echo "- commit: \`$SHA\`"
+            echo "- subject: $subject"
+            echo "- author: $author"
+            echo "- check: Core tests (no live data), $RUN_URL"
+            echo "- reverted automatically: $REVERTED"
+            echo
+            echo '```'
+            echo "$failed"
+            echo '```'
+          } > /tmp/issue.md
+          gh issue create \
+            --title "Core gate red on main: ${subject:0:60} ($SHA)" \
+            --body-file /tmp/issue.md

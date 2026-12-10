@@ -27,6 +27,7 @@ TESTS=(
   tests/test_price_source_fail_closed.py
   tests/test_quoted_prices.py
   tests/test_peer_medians_build.py
+  tests/test_price_panel.py
 )
 
 exec python -m pytest -q -p no:cacheprovider "${TESTS[@]}" "$@"

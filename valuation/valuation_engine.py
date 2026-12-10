@@ -239,11 +239,16 @@ def run_valuation(
 
         financials = parse_financials(raw_financials)
         if not financials:
+            _record_withheld(conn, ticker, date.today().isoformat(), "no_financials")
             print(f"[ValuationEngine] No financial data for {ticker}")
             return None
 
         latest_year = max(r["year"] for r in financials)
         if latest_year < date.today().year - 1:
+            _record_withheld(
+                conn, ticker, date.today().isoformat(),
+                "stale_statements", f"latest_year={latest_year}",
+            )
             print(
                 f"[ValuationEngine] {ticker}: latest statement year {latest_year} is stale — "
                 "refusing to publish a fair value"
@@ -259,6 +264,7 @@ def run_valuation(
             for f in _CORE_FIELDS
         )
         if not has_real_data:
+            _record_withheld(conn, ticker, date.today().isoformat(), "no_core_data")
             print(
                 f"[ValuationEngine] {ticker}: financials contain no core income/balance data — "
                 f"refusing to write valuation"
@@ -367,7 +373,19 @@ def run_valuation(
         fair_value = blended["value"]
         if fair_value is None or blended["single_model"]:
             # One model is a number, not a valuation: withhold rather than
-            # publish a single method's opinion as a fair value.
+            # publish a single method's opinion as a fair value. The reason
+            # carries the numbers, so a reader can see the two answers that
+            # did not agree instead of taking the word "withheld" on trust.
+            used = {k: results[k] for k in blended["used"] if results.get(k) is not None}
+            floors = dict(blended.get("floors") or {})
+            parts = [f"{k}={v:.2f}" for k, v in sorted(used.items())]
+            if floors:
+                parts.append("floor=" + ",".join(f"{v:.2f}" for v in floors.values()))
+            _record_withheld(
+                conn, ticker, today,
+                "no_usable_model" if fair_value is None else "only_one_model",
+                " ".join(parts),
+            )
             _flush_metadata(conn, ticker, today, completeness, model_statuses)
             conn.commit()
             reason = "no usable model" if fair_value is None else "only one model applies"
@@ -443,6 +461,28 @@ def run_valuation(
         return results
     finally:
         conn.close()
+
+
+def _record_withheld(
+    conn:    sqlite3.Connection,
+    ticker:  str,
+    today:   str,
+    code:    str,
+    detail:  str = "",
+) -> None:
+    """Persist why a name publishes no value, so a page can say it out loud.
+
+    The reason used to go to the run log and nowhere else, which is why a
+    withheld name and a name the engine never reached looked identical to
+    every reader downstream. Stored as "<code>|<detail>" in the existing
+    model_status table, under the model name "withheld".
+    """
+    try:
+        _db.save_model_status(
+            conn, ticker, today, "withheld", 0, 0, f"{code}|{detail}"[:500], 0.0
+        )
+    except Exception as exc:  # never let bookkeeping break a run
+        print(f"[ValuationEngine] {ticker}: could not record withhold reason: {exc}")
 
 
 def _flush_metadata(

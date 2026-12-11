@@ -128,11 +128,15 @@ def build_portfolio_snapshot() -> PortfolioSnapshot:
     # ── portfolio_snapshots ────────────────────────────────────────────────────
     snap = _one(manager_db, "SELECT * FROM portfolio_snapshots ORDER BY rowid DESC LIMIT 1")
 
+    # His book comes from the repo-owned holdings file, never from the frozen
+    # portfolio_snapshots row: that row is dated 2026-06-21 and is not his book.
     held_positions: list[dict] = []
     try:
-        held_positions = json.loads(snap.get("holdings_json") or "[]")
-    except Exception:
-        pass
+        from holdings import load_holdings
+        held_positions = [{"ticker": t} for t in load_holdings()]
+    except Exception as exc:
+        print(f"[portfolio_snapshot] holdings unavailable, panel shows no book: {exc}")
+        held_positions = []
 
     health_json: dict[str, Any] = {}
     try:

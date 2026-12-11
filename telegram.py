@@ -57,22 +57,14 @@ def _load_universe_rows() -> dict[str, dict]:
 
 
 def _load_holdings() -> set[str]:
-    """Tickers currently held: portfolio snapshot first, then open_positions.json."""
-    try:
-        from presentation.portfolio_snapshot import build_portfolio_snapshot
-        held = build_portfolio_snapshot().held_positions or []
-        out = {str(h.get("ticker", "")).strip() for h in held if h.get("ticker")}
-        if out:
-            return out
-    except Exception:
-        pass
-    try:
-        raw = json.loads((_BASE / "open_positions.json").read_text())
-        items = raw.values() if isinstance(raw, dict) else raw
-        return {str(i.get("ticker", "")).strip() for i in items
-                if isinstance(i, dict) and i.get("ticker")}
-    except Exception:
-        return set()
+    """Tickers he holds, from the repo-owned holdings file.
+
+    Raises HoldingsUnavailable rather than falling back to any other book: the
+    brief used to mark names from a portfolio snapshot frozen on 2026-06-21,
+    which marked ten names he does not own and missed three he does.
+    """
+    from holdings import load_holdings_set
+    return load_holdings_set()
 
 
 def _prev_brief_state() -> dict[str, dict]:
@@ -418,7 +410,27 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
 
     rows     = {_ticker(k): v for k, v in _load_universe_rows().items()}
     eligible = _load_eligible()
-    held     = {_ticker(t) for t in _load_holdings()}
+    holdings_missing = False
+    try:
+        held = {_ticker(t) for t in _load_holdings()}
+        # Coverage belongs in the run log, not in the message: a held name the
+        # universe does not carry can never be marked, valued or withheld, and
+        # that gap must be visible to us without padding what he reads.
+        try:
+            from config.scanner_config import get_constitutional_universe as _universe
+            covered = {_ticker(t) for t in _universe()}
+            outside = sorted(held - covered)
+            print(
+                f"[telegram] holdings coverage: {len(held) - len(outside)} of "
+                f"{len(held)} of his book is in the universe"
+                + (f"; outside it: {', '.join(outside)}" if outside else "")
+            )
+        except Exception as exc:
+            print(f"[telegram] holdings coverage unknown: {exc}")
+    except Exception as exc:                     # no book: no marks, and say so
+        held = set()
+        holdings_missing = True
+        print(f"[telegram] holdings unavailable, no held marks: {exc}")
     prev     = _prev_brief_state()
 
     lines = [
@@ -488,6 +500,8 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
     if session_ar:
         footer += f"، أسعار جلسة {session_ar}"
     lines.append(footer)
+    if holdings_missing:
+        lines.append("قائمة أسهمك مش متاحة — مفيش علامات النهاردة")
 
     return "\n".join(lines)
 

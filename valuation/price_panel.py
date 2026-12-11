@@ -20,10 +20,13 @@ The window is two years, which is what the beta estimator asks for
 from __future__ import annotations
 
 import csv
+import json
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+_BASE = Path(__file__).resolve().parent.parent
 
 CAIRO = ZoneInfo("Africa/Cairo")
 PANEL_PATH = Path(__file__).resolve().parent.parent / "egypt_stocks_5yr_data_updated.csv"
@@ -254,6 +257,72 @@ if __name__ == "__main__":
     sys.exit(0)
 
 
+def expected_last_session(now: datetime | None = None) -> date:
+    """The most recent EGX session whose close has already passed.
+
+    A panel that stops before this date is missing a session it should have.
+    Before the 14:30 close on a trading day today's session has not happened
+    yet, so the expectation is the previous one; Friday and Saturday never have
+    a session. Keeping a short panel silently is the failure this module exists
+    to prevent, so the caller compares against this date and fails.
+    """
+    from time_authority import most_recent_trading_day, prev_trading_day
+
+    n = now or datetime.now(CAIRO)
+    today = n.date()
+    if today.weekday() in (4, 5):          # EGX trades Sunday to Thursday
+        return most_recent_trading_day(today)
+    if (n.hour, n.minute) < (14, 30):      # today's session has not closed yet
+        return prev_trading_day(today)
+    return today
+
+
+def panel_covers(path: Path, expected: date) -> tuple[bool, str]:
+    """Does the panel on disk reach the expected session? A reason either way."""
+    from valuation.cost_of_capital import panel_last_date
+
+    last = panel_last_date(str(path))[0] if path.exists() else None
+    if not last:
+        return False, "no panel on disk"
+    return str(last) >= expected.isoformat(), f"panel ends {last}, expected {expected}"
+
+
+def market_closed_today(path: Path | None = None) -> bool:
+    """Does today's snapshot say the exchange is not trading?
+
+    The scanner's calendar is Sunday to Thursday and knows nothing about public
+    holidays (time_authority says so outright). The snapshot's market_status is
+    the only holiday signal the pipeline carries, so a one-session gap on a day
+    it reports closed is a holiday, not a missing session.
+    """
+    p = Path(path) if path is not None else _BASE / "presentation_snapshot.json"
+    try:
+        status = str(json.loads(p.read_text()).get("market_status") or "").upper()
+    except Exception:
+        return False
+    if not status:
+        return False
+    return "CLOSED" in status or "HOLIDAY" in status or status.startswith("PRE")
+
+
+def gap_is_tolerable(last_date: str | None, expected: date, closed: bool) -> bool:
+    """A one-session gap on a closed-market day is a holiday, not a fault."""
+    from time_authority import is_trading_day
+
+    if not closed or not last_date:
+        return False
+    try:
+        cur = date.fromisoformat(str(last_date)[:10]) + timedelta(days=1)
+    except Exception:
+        return False
+    sessions = 0
+    while cur <= expected:
+        if is_trading_day(cur):
+            sessions += 1
+        cur += timedelta(days=1)
+    return sessions <= 1
+
+
 def _panel_age_days(path: Path = PANEL_PATH):
     from valuation.cost_of_capital import MAX_PANEL_AGE_DAYS, panel_last_date
 
@@ -268,18 +337,33 @@ def main(argv=None) -> int:
     from config.scanner_config import STOCKS
 
     tickers = [t if "." in t else f"{t}.CA" for t in STOCKS]
+    expected = expected_last_session()
     try:
         summary = refresh_panel(tickers)
     except PanelFetchError as exc:
         age, limit = _panel_age_days()
-        if age is None or age > limit:
-            print(f"[PricePanel] FATAL refresh failed and no usable panel exists: {exc}")
+        covers, why = panel_covers(PANEL_PATH, expected)
+        if age is None or age > limit or not covers:
+            print(f"[PricePanel] FATAL refresh failed and no panel covers {expected}: {exc} ({why})")
             return 1
         print(
             f"[PricePanel] refresh failed, keeping the existing panel "
-            f"({age} days old, age gate {limit}): {exc}"
+            f"({age} days old, age gate {limit}; {why}): {exc}"
         )
         return 0
+    if str(summary["last_date"] or "") < expected.isoformat():
+        if gap_is_tolerable(summary["last_date"], expected, market_closed_today()):
+            print(
+                f"[PricePanel] WARNING the fresh panel ends {summary['last_date']} and the "
+                f"market is closed today: treating the gap to {expected} as a holiday, "
+                f"not a missing session"
+            )
+            return 0
+        print(
+            f"[PricePanel] FATAL the fresh panel ends {summary['last_date']} "
+            f"while the {expected} session has closed and belongs in it"
+        )
+        return 1
     if summary["excluded"]:
         for ticker, reason in summary["excluded"].items():
             print(f"[PricePanel] beta falls back to the group median for {ticker}: {reason}")

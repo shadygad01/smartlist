@@ -57,3 +57,16 @@ class TestSecondAttempt:
         d = decide("weird", 1, "2026-12-11")
         assert d.action == RED
         assert "unexpected status" in d.message
+
+
+class TestUnreadableIsNotNothingSent:
+    """A database error is unknown, not "no row". Failing open sends a duplicate."""
+
+    def test_unreadable_goes_red_on_the_first_attempt(self):
+        d = decide("unreadable", 1, "2026-12-11")
+        assert d.action == RED
+        assert "could not be read" in d.message
+        assert "Refusing to dispatch" in d.message
+
+    def test_unreadable_goes_red_on_the_second_attempt_too(self):
+        assert decide("unreadable", 2, "2026-12-11").action == RED

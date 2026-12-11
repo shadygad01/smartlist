@@ -77,21 +77,20 @@ jobs:
                   sys.exit(0)
               attempt = 1 if now.hour <= 8 else 2
 
-          status = None
+          # An unreadable table is not "nothing sent": it goes red and never
+          # dispatches, because acting on unknown is how a duplicate goes out.
+          from notifications.morning_guard import morning_status
+
           db = 'notification_delivery.db'
-          if os.path.exists(db):
+          if not os.path.exists(db):
+              print("::error::notification_delivery.db is not on the data branch")
+              status = 'unreadable'
+          else:
               try:
-                  con = sqlite3.connect(db, timeout=10)
-                  row = con.execute(
-                      "SELECT status FROM morning_delivery WHERE date=?", (date_str,)
-                  ).fetchone()
-                  con.close()
-                  status = row[0] if row else None
+                  status = morning_status(date_str)
               except Exception as exc:
                   print(f"::error::could not read morning_delivery: {exc}")
-                  sys.exit(1)
-          else:
-              print("::warning::notification_delivery.db is not on the data branch")
+                  status = 'unreadable'
 
           decision = decide(status, attempt, date_str)
           print(f"[watchdog] state={decision.state} attempt={attempt}: {decision.message}")

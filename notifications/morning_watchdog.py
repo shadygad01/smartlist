@@ -24,6 +24,8 @@ DISPATCH = "dispatch"
 RED = "red"
 OK = "ok"
 
+UNREADABLE = "unreadable"
+
 
 @dataclass(frozen=True)
 class Decision:
@@ -35,6 +37,16 @@ class Decision:
 def decide(status: str | None, attempt: int, date_str: str) -> Decision:
     """What to do for one date, given the row's status and which attempt this is."""
     state = (status or "absent").strip() or "absent"
+
+    if state == UNREADABLE:
+        # The table could not be read: unknown, not "nothing sent". Dispatching
+        # on unknown is how a duplicate brief goes out.
+        return Decision(
+            RED, state,
+            f"{date_str}: the delivery table could not be read, so whether the "
+            f"morning report went out is unknown. Refusing to dispatch: a "
+            f"duplicate brief is worse than a missing one. Check the database.",
+        )
 
     if state == "sent":
         return Decision(OK, state, f"{date_str}: morning report sent, nothing to do")

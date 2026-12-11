@@ -79,7 +79,13 @@ CREATE TABLE IF NOT EXISTS valuation_assumptions (
     tax_rate            REAL DEFAULT 0.2250,
     terminal_growth     REAL DEFAULT 0.0400,
     wacc                REAL DEFAULT 0.2600,  -- Ke = rfr + beta*erp; conservative all-equity proxy
-    updated_at          TEXT
+    updated_at          TEXT,
+    -- The columns below make this table a record of what the engine used,
+    -- not a place a number can be read back from. See record_assumptions_from_run.
+    beta_source         TEXT,
+    status              TEXT,
+    status_detail       TEXT,
+    recorded_date       TEXT
 );
 
 CREATE TABLE IF NOT EXISTS valuation_models (
@@ -250,6 +256,10 @@ _MIGRATION_SQL = [
     "ALTER TABLE valuation_models ADD COLUMN ke REAL",
     "ALTER TABLE valuation_models ADD COLUMN wacc REAL",
     "ALTER TABLE valuation_models ADD COLUMN terminal_growth REAL",
+    "ALTER TABLE valuation_assumptions ADD COLUMN beta_source TEXT",
+    "ALTER TABLE valuation_assumptions ADD COLUMN status TEXT",
+    "ALTER TABLE valuation_assumptions ADD COLUMN status_detail TEXT",
+    "ALTER TABLE valuation_assumptions ADD COLUMN recorded_date TEXT",
     "ALTER TABLE valuation_models ADD COLUMN beta REAL",
     "ALTER TABLE valuation_models ADD COLUMN input_hash TEXT",
     # data_completeness, valuation_model_status, data_quality_report,
@@ -785,6 +795,135 @@ def save_valuation_assumptions(
             assum.get("updated_at",           ""),
         ),
     )
+
+
+def record_assumptions_from_run(
+    conn: sqlite3.Connection,
+    valuation_date: str,
+    universe: list[str],
+) -> int:
+    """Record the rates this run actually used, per name, in valuation_assumptions.
+
+    The table used to be written once with the seeded defaults (beta 1.0,
+    wacc 0.27) and never touched again, so it read as a measurement of the whole
+    book at one flat rate while the engine was using per-name rates from the
+    price panel. A record that says 1.0 when the engine used 0.694 is worse than
+    no record, because it is what the next reader trusts.
+
+    Nothing may read beta, wacc or ke back out of this table. The only reads are
+    the risk-free rate and the equity risk premium, which are macro inputs, and
+    `build_cost_of_capital` measures beta from the price panel and never looks at
+    `assumptions["beta"]`. tests/test_assumptions_record.py pins that, so a
+    future read path fails a test instead of quietly feeding a number back.
+
+    A withheld name is recorded as withheld with its reason and no numbers: a
+    name that could not be valued must not leave a plausible figure behind.
+    """
+    used = {
+        r["ticker"]: dict(r)
+        for r in conn.execute(
+            "SELECT ticker, beta, ke, wacc, terminal_growth FROM valuation_models"
+            " WHERE valuation_date=?",
+            (valuation_date,),
+        ).fetchall()
+    }
+    withheld = {
+        r["ticker"]: (r["reason"] or "")
+        for r in conn.execute(
+            "SELECT ticker, reason FROM valuation_model_status"
+            " WHERE model='withheld' AND valuation_date=?",
+            (valuation_date,),
+        ).fetchall()
+    }
+    existing = {
+        r["ticker"]: dict(r)
+        for r in conn.execute(
+            "SELECT ticker, risk_free_rate, equity_risk_premium, tax_rate FROM valuation_assumptions"
+        ).fetchall()
+    }
+
+    # The macro inputs are the one part of this table the engine does read, so a
+    # record must never blank them: a NULL risk-free rate would fall through to
+    # cost_of_capital's own default and move every Ke on the next run. Carry the
+    # existing value, and fall back to the schema default, never to nothing.
+    _DEFAULT_RFR, _DEFAULT_ERP, _DEFAULT_TAX = 0.1900, 0.0700, 0.2250
+
+    if not used:
+        # The engine dates its rows itself. If that date is not the one the run
+        # passes here, every name would fall to not_run and the table would fill
+        # with nothing while the run looked clean, so say so loudly.
+        newest = conn.execute(
+            "SELECT MAX(valuation_date) FROM valuation_models"
+        ).fetchone()[0]
+        print(
+            f"[db] WARNING no valuation_models rows for {valuation_date}: the "
+            f"assumptions record would be empty; newest date in the table is {newest}"
+        )
+
+    counts = {"valued": 0, "withheld": 0, "not_run": 0}
+    recorded = 0
+    for ticker in universe:
+        row = existing.get(ticker, {})
+        rfr = row.get("risk_free_rate")
+        erp = row.get("equity_risk_premium")
+        tax = row.get("tax_rate")
+        rfr = _DEFAULT_RFR if rfr is None else rfr
+        erp = _DEFAULT_ERP if erp is None else erp
+        tax = _DEFAULT_TAX if tax is None else tax
+        if ticker in used:
+            m = used[ticker]
+            conn.execute(
+                """INSERT OR REPLACE INTO valuation_assumptions
+                   (ticker, risk_free_rate, equity_risk_premium, beta, tax_rate,
+                    terminal_growth, wacc, updated_at, beta_source, status,
+                    status_detail, recorded_date)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    ticker, rfr, erp, m.get("beta"), tax,
+                    m.get("terminal_growth"), m.get("wacc"),
+                    valuation_date,
+                    "measured: weekly regression vs the equal-weighted EGX panel"
+                    if m.get("beta") is not None else None,
+                    "valued", None, valuation_date,
+                ),
+            )
+            counts["valued"] += 1
+            recorded += 1
+        elif ticker in withheld:
+            conn.execute(
+                """INSERT OR REPLACE INTO valuation_assumptions
+                   (ticker, risk_free_rate, equity_risk_premium, beta, tax_rate,
+                    terminal_growth, wacc, updated_at, beta_source, status,
+                    status_detail, recorded_date)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    ticker, rfr, erp, None, tax, None, None,
+                    valuation_date, None, "withheld", withheld[ticker], valuation_date,
+                ),
+            )
+            counts["withheld"] += 1
+            recorded += 1
+        else:
+            conn.execute(
+                """INSERT OR REPLACE INTO valuation_assumptions
+                   (ticker, risk_free_rate, equity_risk_premium, beta, tax_rate,
+                    terminal_growth, wacc, updated_at, beta_source, status,
+                    status_detail, recorded_date)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    ticker, rfr, erp, None, tax, None, None,
+                    valuation_date, None, "not_run", "no model row and no withheld row",
+                    valuation_date,
+                ),
+            )
+            counts["not_run"] += 1
+            recorded += 1
+    print(
+        f"[db] assumptions recorded for {recorded}/{len(universe)} names at "
+        f"{valuation_date}: {counts['valued']} valued, {counts['withheld']} "
+        f"withheld, {counts['not_run']} not_run"
+    )
+    return recorded
 
 
 def get_data_sources(conn: sqlite3.Connection, ticker: str) -> list[dict]:

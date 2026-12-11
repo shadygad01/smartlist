@@ -53,12 +53,12 @@ def _decision(ticker, cp, ep, r2=80.0, age=5):
 
 @pytest.fixture()
 def brief(monkeypatch):
-    def _build(eligible, rows, held=(), prev=None, snap=None):
+    def _build(eligible, rows, held=(), prev=None, snap=None, date="2026-12-08"):
         monkeypatch.setattr(telegram, "_load_eligible", lambda: eligible)
         monkeypatch.setattr(telegram, "_load_universe_rows", lambda: rows)
         monkeypatch.setattr(telegram, "_load_holdings", lambda: set(held))
         monkeypatch.setattr(telegram, "_prev_brief_state", lambda: prev or {})
-        return telegram.build_morning_brief(snap or _snap(), "2026-12-08")
+        return telegram.build_morning_brief(snap or _snap(), date)
     return _build
 
 
@@ -92,6 +92,16 @@ class TestSections:
         text = brief([], {})
         assert "البيانات: مسح 08:55، أسعار جلسة 7 ديسمبر" in text
         assert "Data As Of" not in text
+
+    def test_footer_never_names_a_day_the_market_did_not_trade(self, brief):
+        # Friday brief built on Thursday's session: the scan date (11 Dec) must
+        # not be printed as a price session, and the scan carries its own date.
+        snap = _snap(status="CLOSED (Weekend)", scan="2026-12-10T16:37:42+02:00",
+                     as_of="2026-12-11")
+        text = brief([], {}, snap=snap, date="2026-12-11")
+        assert "أسعار جلسة 10 ديسمبر" in text
+        assert "أسعار جلسة 11 ديسمبر" not in text
+        assert "مسح 10 ديسمبر 16:37" in text
 
     def test_footer_uses_scan_date_when_market_is_open(self, brief):
         text = brief([], {}, snap=_snap(status="OPEN", scan="2026-12-08T11:30:00+02:00"))

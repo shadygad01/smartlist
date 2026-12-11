@@ -1,0 +1,127 @@
+name: Morning Delivery Watchdog
+
+# The 05:02Z external cron that is supposed to fire the morning report fired
+# nothing on 2026-12-10 and again on 2026-12-11: no run was created, no
+# morning_delivery row existed for the date, and the heartbeat still read the
+# previous day. A person noticed both times. This workflow is the machine that
+# notices instead.
+#
+# It never re-sends a brief that may already have gone out. It dispatches only
+# when the day shows no send at all, the in-code guard still blocks a duplicate,
+# and a stuck "sending" row goes red for a human rather than being retried.
+
+on:
+  schedule:
+    # 07:20 and 09:30 Cairo in winter (UTC+2). Egypt shifts to UTC+3 in summer,
+    # so these land at 08:20 and 10:30 local then; the step below refuses to act
+    # outside the Cairo window, which keeps a DST shift from sending at noon.
+    - cron: '20 5 * * *'
+    - cron: '30 7 * * *'
+  workflow_dispatch:
+    inputs:
+      attempt:
+        description: '1 = dispatch if nothing was sent, 2 = red if still nothing'
+        required: false
+        default: '1'
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+permissions:
+  contents: write
+  actions: write      # dispatch external_dispatch with job_type=morning_report
+
+concurrency:
+  group: morning-watchdog
+  cancel-in-progress: false
+
+jobs:
+  watchdog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Restore live data from data branch
+        run: bash ci/restore_data.sh
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Decide and act
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ATTEMPT_INPUT: ${{ github.event.inputs.attempt }}
+        run: |
+          python - <<'PYEOF'
+          import datetime, json, os, sqlite3, sys, urllib.request
+          from zoneinfo import ZoneInfo
+
+          sys.path.insert(0, '.')
+          from notifications.morning_watchdog import DISPATCH, decide
+
+          cairo = ZoneInfo('Africa/Cairo')
+          now = datetime.datetime.now(cairo)
+          date_str = now.date().isoformat()
+
+          attempt_in = (os.environ.get('ATTEMPT_INPUT') or '').strip()
+          if attempt_in.isdigit():
+              attempt = int(attempt_in)
+          else:
+              # A scheduled fire: before 09:00 Cairo is the first attempt.
+              if now.hour not in (7, 8, 9, 10):
+                  print(f"::notice::outside the Cairo morning window ({now:%H:%M} local); nothing to do")
+                  sys.exit(0)
+              attempt = 1 if now.hour <= 8 else 2
+
+          status = None
+          db = 'notification_delivery.db'
+          if os.path.exists(db):
+              try:
+                  con = sqlite3.connect(db, timeout=10)
+                  row = con.execute(
+                      "SELECT status FROM morning_delivery WHERE date=?", (date_str,)
+                  ).fetchone()
+                  con.close()
+                  status = row[0] if row else None
+              except Exception as exc:
+                  print(f"::error::could not read morning_delivery: {exc}")
+                  sys.exit(1)
+          else:
+              print("::warning::notification_delivery.db is not on the data branch")
+
+          decision = decide(status, attempt, date_str)
+          print(f"[watchdog] state={decision.state} attempt={attempt}: {decision.message}")
+
+          if decision.action == 'ok':
+              sys.exit(0)
+
+          if decision.action != DISPATCH:
+              print(f"::error::{decision.message}")
+              sys.exit(1)
+
+          repo = os.environ['GITHUB_REPOSITORY']
+          token = os.environ['GH_TOKEN']
+          payload = json.dumps({
+              'ref': 'main',
+              'inputs': {'job_type': 'morning_report'},
+          }).encode()
+          req = urllib.request.Request(
+              f'https://api.github.com/repos/{repo}/actions/workflows/external_dispatch.yml/dispatches',
+              method='POST',
+              data=payload,
+              headers={'Authorization': f'Bearer {token}',
+                       'Accept': 'application/vnd.github+json',
+                       'User-Agent': 'morning-watchdog',
+                       'Content-Type': 'application/json'},
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=25) as r:
+                  print(f"::notice::dispatched morning_report for {date_str} (HTTP {r.status})")
+          except Exception as exc:
+              print(f"::error::dispatch failed for {date_str}: {exc}")
+              sys.exit(1)
+          PYEOF

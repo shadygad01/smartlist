@@ -149,14 +149,21 @@ def _ar_market_status(status: str) -> str:
 def _price_session_date(snap) -> str:
     """The session the prices come from, in Arabic ('7 ديسمبر').
 
-    A pre-market scan carries the previous session's close, so price_data_as_of
-    (the scan date) would misdate every price in the message.
+    A pre-market scan carries the previous session's close, and a scan on a
+    closed day (weekend or holiday) carries the last session that traded, so
+    price_data_as_of (the scan date) would misdate every price in the message.
+    Resolve to the most recent EGX trading day: the label must never name a day
+    the market did not trade.
     """
     d = _iso_date(getattr(snap, "price_data_as_of", "") or getattr(snap, "market_date", ""))
     if d is None:
         return ""
     if "PRE" in (getattr(snap, "market_status", "") or ""):
         d -= timedelta(days=1)
+    try:
+        from time_authority import most_recent_trading_day
+        d = most_recent_trading_day(d)
+    except Exception:
         while d.weekday() in (4, 5):  # EGX trades Sunday to Thursday
             d -= timedelta(days=1)
     return _ar_day_month(d)
@@ -405,6 +412,7 @@ def _withheld_lines(rows: dict, db_path=None) -> list:
 
 def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
     """Build the Telegram morning brief: three sections, one screen, Arabic only."""
+    scan_d     = _iso_date(snap.last_scan_ts)
     scan_hm    = snap.last_scan_ts[11:16] if snap.last_scan_ts else "--:--"
     session_ar = _price_session_date(snap)
 
@@ -474,7 +482,9 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
         lines.extend(withheld)
         lines.append("")
 
-    footer = f"البيانات: مسح {scan_hm}"
+    brief_d = _iso_date(date_str)
+    scan_day_ar = _ar_day_month(scan_d) if scan_d and brief_d and scan_d != brief_d else ""
+    footer = f"البيانات: مسح {scan_day_ar + ' ' if scan_day_ar else ''}{scan_hm}"
     if session_ar:
         footer += f"، أسعار جلسة {session_ar}"
     lines.append(footer)

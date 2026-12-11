@@ -433,10 +433,19 @@ def _s_buy_signals(snap, mpi_snaps: dict | None = None) -> tuple:
     new_buy_block  = sorted(today_new_buy,              key=_conv, reverse=True)
     re_accum_block = sorted(today_re_today + reaccum_hist, key=_conv, reverse=True)
     all_signals    = new_buy_block + re_accum_block
-    all_sig_tickers = frozenset(e["ticker"] for e in all_signals)
+
+    # His book's own pass: names he holds that the scanner does not trade. Read
+    # from the snapshot, which reads the artifact the pipeline wrote; the page
+    # never runs the pass itself, so it cannot disagree with the Telegram brief.
+    port_rows = list(getattr(snap, "portfolio_signals", None) or [])
+    port_note = getattr(snap, "portfolio_signals_note", "") or ""
+
+    all_sig_tickers = frozenset(e["ticker"] for e in all_signals) | frozenset(
+        r["ticker"] for r in port_rows if r.get("ticker")
+    )
 
     # ── Empty state ───────────────────────────────────────────────────────────
-    if not all_signals:
+    if not all_signals and not port_rows and not port_note:
         return (f"""
 <div class="card" style="border:2px solid {BOR}66;border-radius:12px;
   background:linear-gradient(135deg,{BG1} 0%,{BG2} 100%);padding:22px;">
@@ -786,8 +795,40 @@ def _s_buy_signals(snap, mpi_snaps: dict | None = None) -> tuple:
   No Re-Accumulation Signals today
 </div>"""
 
-    top_card = _top_opportunity_card(all_signals[0])
-    inner    = top_card + block1_hdr + block1_cards + block2_hdr + block2_cards
+    # ── Block 3: his book, outside the trading universe ───────────────────────
+    # These names can never appear in the blocks above, because the scanner does
+    # not trade them. They are shown with the same numbers and the same rule:
+    # only what passed the chain, plus a plain line when the pass did not run.
+    block3 = ""
+    if port_rows or port_note:
+        port_cards = "".join(
+            f"""
+<div style="padding:12px 14px;background:{BG2};border-radius:8px;border:1px solid {BOR}33;
+  margin-bottom:8px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+  <span style="font-size:15px;font-weight:700;color:#fff;">{r.get('ticker','').replace('.CA','')}</span>
+  <span style="font-size:11px;color:{G};font-weight:700;">HELD</span>
+  <span style="font-size:12px;color:{DIM};">price {float(r.get('current_price') or 0):.2f}
+    &middot; entry {float(r.get('constitutional_entry_price') or 0):.2f}
+    &middot; {abs(float(r.get('distance_pct') or 0)):.1f}% below entry</span>
+  <span style="margin-left:auto;font-size:12px;color:{DIM};">
+    R2 {float(r.get('candidate_r2') or 0):.1f} &middot; score {float(r.get('expected_reward_score') or 0):.1f}</span>
+</div>"""
+            for r in port_rows
+        )
+        note_html = (
+            f"""
+<div style="padding:10px 14px;background:{BG2};border-radius:8px;border:1px dashed {P}44;
+  color:{DIM};font-size:12px;">{port_note}</div>"""
+            if port_note else ""
+        )
+        block3 = f"""
+<div class="buy-block-hdr" style="background:{G}11;border:1px solid {G}33;color:{G};margin-top:16px;">
+  &#128188; YOUR BOOK — OUTSIDE THE UNIVERSE
+  <span style="margin-left:auto;font-size:11px;font-weight:400;color:{DIM};">{len(port_rows)} signal{"s" if len(port_rows) != 1 else ""}</span>
+</div>{port_cards}{note_html}"""
+
+    top_card = _top_opportunity_card(all_signals[0]) if all_signals else ""
+    inner    = top_card + block1_hdr + block1_cards + block2_hdr + block2_cards + block3
 
     html = f"""
 <div class="card" style="border:2px solid {border_col}66;border-radius:12px;

@@ -3,6 +3,7 @@ import { Link } from 'wouter';
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
 import StatsBar from '@/components/dashboard/StatsBar';
 import BuySignalCard from '@/components/dashboard/BuySignalCard';
+import PortfolioSignalsSection from '@/components/dashboard/PortfolioSignalsSection';
 import NearEntrySection from '@/components/dashboard/NearEntrySection';
 import ReAccumulationSection from '@/components/dashboard/ReAccumulationSection';
 import UniverseSection from '@/components/dashboard/UniverseSection';
@@ -24,6 +25,8 @@ export default function DashboardPage() {
           <StatsBar />
 
           <BuySignalCard />
+
+          <PortfolioSignalsSection />
 
           <div id="priority-watchlist" className="grid grid-cols-1 md:grid-cols-2 gap-4 scroll-mt-24">
             <NearEntrySection />

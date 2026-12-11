@@ -192,6 +192,17 @@ export interface EventTimelineEngine {
   error?: string;
 }
 
+export interface PortfolioSignal {
+  ticker: string;
+  current_price: number;
+  constitutional_entry_price: number;
+  candidate_r2: number;
+  expected_reward_score: number;
+  entry_age_sessions?: number;
+  distance_pct?: number;
+  last_bar?: string;
+}
+
 export interface ProductionSnapshot {
   scan_id: string;
   generated_at: string;
@@ -211,6 +222,11 @@ export interface ProductionSnapshot {
   watchlist: string[];
   universe_snapshot: UniverseItem[];
   portfolio_extra_prices?: PortfolioExtraPrice[];
+  // His book's own signal pass: names he holds that the scanner does not trade.
+  // Read from the artifact the pipeline writes, so the page and the Telegram
+  // brief cannot disagree about whether the pass ran.
+  portfolio_signals?: PortfolioSignal[];
+  portfolio_signals_note?: string;
   new_events_today: TimelineEvent[];
   stock_dna: Record<string, StockDNA>;
   mpi_behavior: Record<string, MPIBehavior>;

@@ -70,3 +70,18 @@ class TestTheWatchdogCanTellThemApart:
 
     def test_missing_row_returns_none(self, guard):
         assert guard.morning_status("2026-12-11") is None
+
+
+class TestUnreadableIsNotNoRow:
+    """morning_status must not report a broken database as an absent row."""
+
+    def test_a_database_error_raises_rather_than_returning_none(self, guard, monkeypatch):
+        def _boom(*_a, **_k):
+            raise RuntimeError("database is locked")
+
+        monkeypatch.setattr(guard, "_conn", _boom)
+        with pytest.raises(guard.MorningStatusUnreadable):
+            guard.morning_status("2026-12-11")
+
+    def test_a_missing_row_still_returns_none(self, guard):
+        assert guard.morning_status("2026-12-11") is None

@@ -46,21 +46,36 @@ def _conn() -> sqlite3.Connection:
 SENT_STATES = ("sent", "sending")
 
 
+class MorningStatusUnreadable(RuntimeError):
+    """The delivery table could not be read, which is not the same as "no row"."""
+
+
 def morning_status(date_str: str) -> str | None:
     """The raw morning_delivery status for a date, or None when there is no row.
 
     The watchdog needs the distinction the guard deliberately erases: "sending"
     blocks a re-send but is not delivery, so it must be reported red.
+
+    None means the query ran and found nothing. A connection, lock or query
+    failure raises MorningStatusUnreadable instead: reporting it as "no row"
+    tells a caller nothing was sent when the truth is unknown, and a watchdog
+    acting on that dispatches a duplicate brief. Fail closed, not open.
     """
+    con = None
     try:
         con = _conn()
         row = con.execute(
             "SELECT status FROM morning_delivery WHERE date=?", (date_str,)
         ).fetchone()
-        con.close()
         return row[0] if row else None
-    except Exception:
-        return None
+    except Exception as exc:
+        raise MorningStatusUnreadable(str(exc)) from exc
+    finally:
+        if con is not None:
+            try:
+                con.close()
+            except Exception:
+                pass
 
 
 def is_morning_sent(date_str: str) -> bool:

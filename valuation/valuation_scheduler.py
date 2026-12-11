@@ -280,7 +280,10 @@ def _store_collected(ticker: str, data: dict) -> dict:
                 + assumptions["beta"] * assumptions["equity_risk_premium"],
                 4,
             )
-        _db.save_valuation_assumptions(conn, ticker, assumptions)
+        # The assumptions row is written once at the end of the run from the
+        # rates the engine actually used (see record_assumptions_from_run);
+        # writing the seed here is what made the table read as one flat rate.
+
 
         # ── data_sources provenance ──────────────────────────────────────────
         fin_meta    = data.get("source_meta", {}).get("financials")
@@ -594,7 +597,9 @@ def run_all(tickers: list[str] | None = None, delay_s: float = 2.0) -> dict:
     conn = sqlite3.connect(str(_DB_PATH))
     try:
         _db.save_quality_report(conn, report)
+        recorded = _db.record_assumptions_from_run(conn, today, tickers)
         conn.commit()
+        print(f"[Scheduler] valuation_assumptions recorded for {recorded} ticker(s)")
     finally:
         conn.close()
 

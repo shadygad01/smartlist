@@ -21,11 +21,15 @@ TV_HEADERS = {
 }
 
 # Add more here if a user's portfolio holds other tickers outside STOCKS.
-PORTFOLIO_EXTRA_TICKERS = ["PHAR.CA", "CSAG.CA"]
+PORTFOLIO_EXTRA_TICKERS = ["PHAR.CA", "CSAG.CA", "IRON.CA"]
 
 NAMES = {
     "PHAR.CA": "Egyptian International Pharmaceuticals (EIPICO)",
     "CSAG.CA": "Canal Shipping Agencies",
+    # EGX:IRON, ISIN EGS3D061C015, الحديد والصلب المصرية, Helwan. Held for its
+    # liquidation payout rather than as a going concern, so it is priced and
+    # reported but never valued as a business.
+    "IRON.CA": "Egyptian Iron & Steel (Hadisolb)",
 }
 
 

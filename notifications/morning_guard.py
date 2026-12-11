@@ -38,17 +38,39 @@ def _conn() -> sqlite3.Connection:
     return con
 
 
-def is_morning_sent(date_str: str) -> bool:
-    """Return True if morning report for this date was already successfully sent."""
+# A row that reads "sending" means a run has already committed to sending, and
+# may be mid-send or may have died between the commit and the send. Either way a
+# second send is unsafe: a duplicate brief is worse than a missing one, and the
+# watchdog flags a stuck "sending" red instead of re-sending. Only "pending",
+# which is written before the run does any work, leaves the day open.
+SENT_STATES = ("sent", "sending")
+
+
+def morning_status(date_str: str) -> str | None:
+    """The raw morning_delivery status for a date, or None when there is no row.
+
+    The watchdog needs the distinction the guard deliberately erases: "sending"
+    blocks a re-send but is not delivery, so it must be reported red.
+    """
     try:
         con = _conn()
         row = con.execute(
             "SELECT status FROM morning_delivery WHERE date=?", (date_str,)
         ).fetchone()
         con.close()
-        return row is not None and row[0] == "sent"
+        return row[0] if row else None
     except Exception:
-        return False
+        return None
+
+
+def is_morning_sent(date_str: str) -> bool:
+    """True if this date's morning report was sent, or is being sent right now.
+
+    "sending" counts: the row is written before the send so an overlapping or
+    retried run cannot send a second copy. Use morning_status() when you need to
+    tell a delivered day from one that stopped mid-send.
+    """
+    return morning_status(date_str) in SENT_STATES
 
 
 def record_morning_start(date_str: str) -> str:

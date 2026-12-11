@@ -110,7 +110,14 @@ class TestSnapshotValuationContract:
         )
 
     def test_valuation_entries_have_required_fields(self):
-        """When valuation data exists, every entry must have all required fields."""
+        """Every entry is either fully valued, or withheld with a stated reason.
+
+        A withheld name legitimately carries no numbers: ORAS has no contractor
+        peer set, so its multiples would be built on the whole-market median and
+        it is withheld on purpose. Demanding a fair value from it forced this
+        test permanently red on main, which is worse than no test because
+        everyone learns to ignore it. A withheld entry must instead say why.
+        """
         snap    = _load_snapshot()
         entries = snap.get("valuation", {})
         if not entries:
@@ -123,9 +130,29 @@ class TestSnapshotValuationContract:
         }
         for ticker, card in entries.items():
             missing = required - set(card.keys())
-            assert not missing, (
-                f"ValuationCard for {ticker} missing fields: {missing}"
+            if not missing:
+                continue
+            assert card.get("withheld") is True, (
+                f"ValuationCard for {ticker} missing fields: {missing}, and it is "
+                f"not marked withheld either — a partial card must say what it is"
             )
+            assert (card.get("withheld_reason") or "").strip(), (
+                f"ValuationCard for {ticker} is withheld with no reason. A name "
+                f"that cannot be valued has to say why, or the gap is invisible."
+            )
+
+    def test_a_withheld_entry_names_its_reason(self):
+        """No name may be withheld silently, whatever fields it carries."""
+        snap    = _load_snapshot()
+        entries = snap.get("valuation", {})
+        if not entries:
+            pytest.skip("No valuation entries in snapshot")
+
+        for ticker, card in entries.items():
+            if card.get("withheld") is True:
+                assert (card.get("withheld_reason") or "").strip(), (
+                    f"{ticker} is withheld with no reason"
+                )
 
     def test_valuation_ticker_keys_match_card_ticker_field(self):
         """Dict key must equal card['ticker'] — no mismatches."""

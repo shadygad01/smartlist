@@ -1990,6 +1990,16 @@ def _run_scan_workflow(holiday_mode, last_trading, morning_mid=None):
     except Exception as _ps_err:
         print(f"  [ProdSnap] rebuild non-fatal: {_ps_err}")
 
+    # His book's own signal pass, BEFORE the snapshot is written. The page reads
+    # the snapshot and the brief reads the same artifact, so running this after
+    # the snapshot would leave the page a run behind the message and the two
+    # would disagree about whether the pass ran. A failure here is non-fatal:
+    # both surfaces then say the pass did not run, which is true and visible.
+    try:
+        tx.step(Phase.PERSIST, "portfolio_signals", run_portfolio_signal_pass)
+    except Exception as _ps_err:
+        print(f"⚠️  [WARN] portfolio signal pass failed: {_ps_err}")
+
     # Rebuild presentation snapshot AFTER production snapshot — Option B: pure renderer
     # new_events_today is gated by production_decision_snapshot eligible set (not raw timeline)
     from presentation.presentation_snapshot import build_presentation_snapshot, write_presentation_snapshot_json as _write_pres_snap
@@ -2044,13 +2054,6 @@ def _run_scan_workflow(holiday_mode, last_trading, morning_mid=None):
     # ── NOTIFY (only reachable after PERSIST + VALIDATE + COMMIT) ──────────────
     # Telegram is the only delivery channel: the email step was removed on the
     # owner's decision (2026-12-08), so nothing on this path can attempt SMTP.
-    # His book's own signal pass runs before the message is built and writes the
-    # artifact the brief reads. A failure here must not stop the brief: the brief
-    # says the pass did not run, which is true and visible.
-    try:
-        tx.step(Phase.NOTIFY, "portfolio_signals", run_portfolio_signal_pass)
-    except Exception as _ps_err:
-        print(f"⚠️  [WARN] portfolio signal pass failed: {_ps_err}")
     tx.step(Phase.NOTIFY, "send_telegram", send_telegram_alerts, results, snap=snap)
     if changes:
         try:

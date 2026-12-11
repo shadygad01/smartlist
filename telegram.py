@@ -433,6 +433,30 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
         print(f"[telegram] holdings unavailable, no held marks: {exc}")
     prev     = _prev_brief_state()
 
+    # His book's own pass. The artifact is written by a pipeline step; nothing
+    # here fetches, because a network call inside the message build is how a
+    # brief gets slow and then missing. A pass that did not run, or that ran on
+    # an older session, is said out loud: silence and "no signals" look the same
+    # to the reader and only one of them is true.
+    portfolio_note = ""
+    portfolio_entries: list[dict] = []
+    try:
+        import portfolio_signals as _psig
+        from valuation.price_panel import expected_last_session as _expected_session
+        expected_session = _expected_session().isoformat()
+        doc = _psig.load_signals()
+        state = _psig.freshness(doc, expected_session)
+        if state == _psig.FRESH_OK:
+            portfolio_entries = _psig.entries_for_brief(doc, expected_session)
+        elif state == _psig.FRESH_STALE:
+            got = (doc or {}).get("session") or "?"
+            portfolio_note = f"أسهمك بره التغطية: الباص على جلسة {got}، مش الجلسة الأخيرة"
+        else:
+            portfolio_note = "أسهمك بره التغطية: الباص مشغّلش النهاردة"
+    except Exception as exc:
+        portfolio_note = "أسهمك بره التغطية: الباص مشغّلش النهاردة"
+        print(f"[telegram] portfolio pass unavailable: {exc}")
+
     lines = [
         f"*سمارت ليست — {_ar_full_date(date_str)}*",
         _ar_market_status(snap.market_status),
@@ -445,12 +469,16 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
         lines.append("")
 
     # ── 1. Entry signals ──────────────────────────────────────────────────────
-    lines.append(f"*أسهم أعطت إشارة دخول ({len(eligible)})*")
-    if eligible:
+    lines.append(f"*أسهم أعطت إشارة دخول ({len(eligible) + len(portfolio_entries)})*")
+    if eligible or portfolio_entries:
         for d in sorted(eligible, key=lambda x: -(x.get("constitutional_r2") or 0)):
             lines.append(_entry_line({**d, "ticker": _ticker(d["ticker"])}, held))
+        for r in sorted(portfolio_entries, key=lambda x: -(x.get("candidate_r2") or 0)):
+            lines.append(_entry_line({**r, "ticker": _ticker(r["ticker"])}, held))
     else:
         lines.append("مفيش سهم أعطى إشارة دخول النهاردة")
+    if portfolio_note:
+        lines.append(portfolio_note)
     lines.append("")
 
     # ── 2. Waiting ────────────────────────────────────────────────────────────

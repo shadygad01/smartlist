@@ -1717,6 +1717,25 @@ def _get_position_bq(symbol: str, db_path: str = "egx_research.db") -> dict | No
     return None
 
 
+def run_portfolio_signal_pass():
+    """Judge the held names outside the universe and write the brief's artifact.
+
+    Its own pipeline step so the brief only ever reads a file. The session
+    recorded is the last bar the pass actually judged, so a pass that ran on an
+    older session reads as stale in the brief instead of passing for fresh.
+    """
+    from portfolio_signals import build_portfolio_signals, write_signals
+
+    result = build_portfolio_signals()
+    session = max((r.get("last_bar") or "" for r in result.get("rows", [])), default="")
+    write_signals(result, session=session)
+    print(
+        f"[portfolio_signals] {len(result.get('rows', []))} judged, "
+        f"{len(result.get('unmonitored', []))} unmonitored, session {session or 'none'}"
+    )
+    return result
+
+
 def send_telegram_alerts(results, snap=None):
     """Constitutional Morning Brief V2 — delegates to telegram.py. Accepts pre-built snap."""
     from telegram import send_morning_brief
@@ -2025,6 +2044,13 @@ def _run_scan_workflow(holiday_mode, last_trading, morning_mid=None):
     # ── NOTIFY (only reachable after PERSIST + VALIDATE + COMMIT) ──────────────
     # Telegram is the only delivery channel: the email step was removed on the
     # owner's decision (2026-12-08), so nothing on this path can attempt SMTP.
+    # His book's own signal pass runs before the message is built and writes the
+    # artifact the brief reads. A failure here must not stop the brief: the brief
+    # says the pass did not run, which is true and visible.
+    try:
+        tx.step(Phase.NOTIFY, "portfolio_signals", run_portfolio_signal_pass)
+    except Exception as _ps_err:
+        print(f"⚠️  [WARN] portfolio signal pass failed: {_ps_err}")
     tx.step(Phase.NOTIFY, "send_telegram", send_telegram_alerts, results, snap=snap)
     if changes:
         try:

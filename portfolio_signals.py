@@ -20,6 +20,7 @@ let the coverage gap go unnoticed for months.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -184,3 +185,73 @@ def build_portfolio_signals(holdings=None, universe=None, fetcher=None,
         (unmonitored if judged.get("unmonitored") else rows).append(judged)
 
     return {"rows": rows, "unmonitored": unmonitored}
+
+# ── The artifact the brief reads ─────────────────────────────────────────────
+# The pass runs as a pipeline step and writes this file; the brief only reads
+# it. A network fetch inside the message build is how a brief gets slow and then
+# missing, so that boundary is deliberate.
+
+SIGNALS_PATH = Path(__file__).resolve().parent / "portfolio_signals.json"
+
+FRESH_OK = "ok"
+FRESH_MISSING = "missing"
+FRESH_STALE = "stale"
+
+
+def write_signals(result: dict, session: str, path: Path | None = None,
+                  generated_at: str | None = None) -> Path:
+    """Persist the pass for the brief. `session` is the session the prices are from."""
+    import json
+
+    from time_authority import now_iso
+
+    target = Path(path) if path is not None else SIGNALS_PATH
+    doc = {
+        "generated_at": generated_at or now_iso(),
+        "session": session,
+        "rows": result.get("rows", []),
+        "unmonitored": result.get("unmonitored", []),
+    }
+    target.write_text(json.dumps(doc, ensure_ascii=False, indent=2))
+    return target
+
+
+def load_signals(path: Path | None = None) -> dict | None:
+    """The last pass, or None when it never ran."""
+    import json
+
+    target = Path(path) if path is not None else SIGNALS_PATH
+    try:
+        return json.loads(target.read_text())
+    except Exception:
+        return None
+
+
+def freshness(doc: dict | None, expected_session: str | None) -> str:
+    """Is the pass usable for the session the brief is reporting?"""
+    if not doc:
+        return FRESH_MISSING
+    session = str(doc.get("session") or "")
+    if not session or not expected_session:
+        return FRESH_MISSING
+    return FRESH_OK if session >= expected_session else FRESH_STALE
+
+
+def entries_for_brief(doc: dict | None, expected_session: str | None) -> list[dict]:
+    """Rows that pass the same gate the universe names pass, or [] when unusable."""
+    if freshness(doc, expected_session) != FRESH_OK:
+        return []
+    from constitutional_gate import CONST_R2_MIN, CONST_SCORE_MIN
+
+    out = []
+    for row in doc.get("rows", []):
+        ep = float(row.get("constitutional_entry_price") or 0)
+        cp = float(row.get("current_price") or 0)
+        r2 = float(row.get("candidate_r2") or 0)
+        sc = float(row.get("expected_reward_score") or 0)
+        if ep <= 0 or cp <= 0:
+            continue
+        if r2 < CONST_R2_MIN or sc < CONST_SCORE_MIN or cp > ep:
+            continue
+        out.append(row)
+    return out

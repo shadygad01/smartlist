@@ -167,6 +167,12 @@ class PresentationSnapshot:
     # fetched only for the Portfolio Tracker's price lookups.
     portfolio_extra_prices: list[dict] = field(default_factory=list)
 
+    # His book's own signal pass: the names he holds that the scanner does not
+    # trade. Read from the artifact the pipeline writes, never computed here, so
+    # the page and the Telegram brief cannot disagree about a bad morning.
+    portfolio_signals:      list[dict] = field(default_factory=list)
+    portfolio_signals_note: str = ""
+
     # Pre-computed active position metrics — single source for all renderers
     active_positions:   list[dict] = field(default_factory=list)
     win_rate_active:    int = 0
@@ -191,6 +197,35 @@ class PresentationSnapshot:
     capacity_used_pct:   float = 0.0
     position_weight_pct: float = 0.0
     sector_cap_ok:       bool  = True
+
+
+def load_portfolio_signals() -> tuple[list[dict], str]:
+    """The portfolio pass for this build: (rows that pass the gate, a note).
+
+    Same artifact and same freshness rule the Telegram brief uses, so the page
+    and the message agree. A pass that did not run, or that ran on an older
+    session, becomes a note rather than an empty section: silence and "no
+    signals" read the same to the person looking at the page.
+    """
+    try:
+        import portfolio_signals as _psig
+        from valuation.price_panel import expected_last_session as _expected
+
+        expected_session = _expected().isoformat()
+        doc = _psig.load_signals()
+        state = _psig.freshness(doc, expected_session)
+        if state == _psig.FRESH_OK:
+            return _psig.entries_for_brief(doc, expected_session), ""
+        if state == _psig.FRESH_STALE:
+            got = (doc or {}).get("session") or "?"
+            return [], (
+                f"Portfolio pass ran on {got}, not the last completed session "
+                f"({expected_session})"
+            )
+        return [], "Portfolio pass did not run for this build"
+    except Exception as exc:
+        print(f"[presentation] portfolio pass unavailable: {exc}")
+        return [], "Portfolio pass did not run for this build"
 
 
 def build_presentation_snapshot() -> PresentationSnapshot:
@@ -431,6 +466,9 @@ def build_presentation_snapshot() -> PresentationSnapshot:
     except Exception:
         snap.universe_snapshot = []
 
+    # ── His book's own signal pass (names outside the trading universe) ──────────
+    snap.portfolio_signals, snap.portfolio_signals_note = load_portfolio_signals()
+
     # ── Portfolio-only extra prices (PHAR, CSAG, ...) ───────────────────────────
     try:
         from portfolio_extra_prices import fetch_portfolio_extra_prices
@@ -641,6 +679,8 @@ def write_presentation_snapshot_json(snap: "PresentationSnapshot", build_hash: s
         "watchlist":           watchlist,
         "universe_snapshot":   snap.universe_snapshot,
         "portfolio_extra_prices": snap.portfolio_extra_prices,
+        "portfolio_signals":      snap.portfolio_signals,
+        "portfolio_signals_note": snap.portfolio_signals_note,
         "new_events_today":    list(snap.new_events_today),
         "stock_dna":           _stock_dna,
         "mpi_behavior":        _mpi_behavior,

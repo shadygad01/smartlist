@@ -259,3 +259,23 @@ class TestEmptySections:
         text = brief([], {"X.CA": _row("X.CA", 9.5, 10.0)}, prev=prev)
         assert "أول تشغيل" not in text
         assert "مفيش سهم كان تحت الدخول وطلع فوقه" in text
+
+
+def test_the_footer_is_built_from_the_snapshot_that_built_the_message(monkeypatch):
+    """No second read of the snapshot at render time.
+
+    The footer once printed a scan time that no longer matched the scan that
+    produced the message, because the two came from different reads of the same
+    snapshot. The builder now takes the snapshot it is given and nothing else,
+    and this fails if a render-time re-read is ever added back.
+    """
+    def _boom(*_a, **_k):
+        raise AssertionError(
+            "the renderer re-read the snapshot; the footer must use the one it was given"
+        )
+
+    monkeypatch.setattr(telegram, "build_presentation_snapshot", _boom)
+    snap = _snap(status="CLOSED (Weekend)", scan="2026-12-11T07:38:35+02:00",
+                 as_of="2026-12-11")
+    text = telegram.build_morning_brief(snap, "2026-12-11")
+    assert text.splitlines()[-1] == "البيانات: مسح 07:38، أسعار جلسة 10 ديسمبر"

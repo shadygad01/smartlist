@@ -209,8 +209,11 @@ def run_valuation(
     """
     if is_suppressed(ticker):
         # Not a gate failure: the model has no defensible inputs for this name.
-        # Say so in the run log and publish nothing.
+        # Say so in the run log, in the record, and publish nothing.
         print(f"[ValuationEngine] {ticker}: SUPPRESSED — {suppression_reason(ticker)}")
+        _record_withheld_standalone(
+            ticker, date.today().isoformat(), "suppressed", suppression_reason(ticker)
+        )
         return None
 
     if not current_price or current_price <= 0:
@@ -219,6 +222,10 @@ def run_valuation(
         # price from an unverified source: PHAR was published at 40.00 against
         # a 99.32 close, and the page called it a 27.7% upside.
         print(f"[ValuationEngine] {ticker}: WITHHELD — no authoritative price")
+        _record_withheld_standalone(
+            ticker, date.today().isoformat(), "no_authoritative_price",
+            f"price={current_price!r} source={price_source or 'none'}",
+        )
         return None
 
     print(f"[ValuationEngine] Running models for {ticker}")
@@ -481,6 +488,27 @@ def _record_withheld(
         _db.save_model_status(
             conn, ticker, today, "withheld", 0, 0, f"{code}|{detail}"[:500], 0.0
         )
+    except Exception as exc:  # never let bookkeeping break a run
+        print(f"[ValuationEngine] {ticker}: could not record withhold reason: {exc}")
+
+
+def _record_withheld_standalone(ticker: str, today: str, code: str, detail: str = "") -> None:
+    """Record a withhold reason for the paths that return before a connection exists.
+
+    The suppression guard and the no-price guard both returned None without
+    writing a status row, so a name the engine deliberately declined looked
+    exactly like a name it never reached. Run #38 (2026-12-14) recorded HELI
+    and ORAS as not_run while the log shows ORAS printing SUPPRESSED with a
+    written reason and HELI printing WITHHELD. The recorder can only report
+    what is in the table, so the row has to exist.
+    """
+    try:
+        conn = sqlite3.connect(str(_DB))
+        try:
+            _record_withheld(conn, ticker, today, code, detail)
+            conn.commit()
+        finally:
+            conn.close()
     except Exception as exc:  # never let bookkeeping break a run
         print(f"[ValuationEngine] {ticker}: could not record withhold reason: {exc}")
 

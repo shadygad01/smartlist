@@ -172,6 +172,10 @@ class PresentationSnapshot:
     # the page and the Telegram brief cannot disagree about a bad morning.
     portfolio_signals:      list[dict] = field(default_factory=list)
     portfolio_signals_note: str = ""
+    # Held names the pass looked at and did not put in the signals, each with
+    # the reason it carries no row. A holding that fails the chain is still his
+    # holding; leaving it out of the page made it look unowned.
+    portfolio_not_signalled: list[dict] = field(default_factory=list)
 
     # Pre-computed active position metrics — single source for all renderers
     active_positions:   list[dict] = field(default_factory=list)
@@ -197,6 +201,20 @@ class PresentationSnapshot:
     capacity_used_pct:   float = 0.0
     position_weight_pct: float = 0.0
     sector_cap_ok:       bool  = True
+
+
+def load_portfolio_not_signalled() -> list[dict]:
+    """Held names the pass judged and did not signal, with their reasons."""
+    try:
+        import portfolio_signals as _psig
+        from holdings import load_holdings
+        from valuation.price_panel import expected_last_session as _expected
+
+        held = list(load_holdings())
+        return _psig.held_not_signalled(_psig.load_signals(), _expected().isoformat(), held=held)
+    except Exception as exc:
+        print(f"[presentation] held-not-signalled unavailable: {exc}")
+        return []
 
 
 def load_portfolio_signals() -> tuple[list[dict], str]:
@@ -468,6 +486,7 @@ def build_presentation_snapshot() -> PresentationSnapshot:
 
     # ── His book's own signal pass (names outside the trading universe) ──────────
     snap.portfolio_signals, snap.portfolio_signals_note = load_portfolio_signals()
+    snap.portfolio_not_signalled = load_portfolio_not_signalled()
 
     # ── Portfolio-only extra prices (PHAR, CSAG, ...) ───────────────────────────
     try:
@@ -634,6 +653,17 @@ def write_presentation_snapshot_json(snap: "PresentationSnapshot", build_hash: s
     except Exception as _val_err:
         print(f"[PresentationSnapshot] valuation load non-fatal: {_val_err}")
 
+    # ── Price panel staleness ─────────────────────────────────────────────────
+    # The valuation numbers above are computed on the price panel, so the page
+    # has to carry whether that panel reaches the last closed session. It is
+    # read from the panel step's own verdict, not recomputed here.
+    _valuation_panel: dict = {}
+    try:
+        from valuation.price_panel import load_status as _load_panel_status
+        _valuation_panel = _load_panel_status() or {}
+    except Exception as _panel_err:
+        print(f"[PresentationSnapshot] panel status non-fatal: {_panel_err}")
+
     # ── Event Timeline Engine ──────────────────────────────────────────────────
     _event_timeline_data: list[dict] = []
     _etl_status: dict = {}
@@ -681,10 +711,12 @@ def write_presentation_snapshot_json(snap: "PresentationSnapshot", build_hash: s
         "portfolio_extra_prices": snap.portfolio_extra_prices,
         "portfolio_signals":      snap.portfolio_signals,
         "portfolio_signals_note": snap.portfolio_signals_note,
+        "portfolio_not_signalled": snap.portfolio_not_signalled,
         "new_events_today":    list(snap.new_events_today),
         "stock_dna":           _stock_dna,
         "mpi_behavior":        _mpi_behavior,
         "valuation":           _valuation,
+        "valuation_panel":     _valuation_panel,
         "statistics": {
             "total_timeline_events":     snap.total_events,
             "total_tickers_in_timeline": snap.total_tickers,

@@ -127,11 +127,6 @@ for p in _OPERATIONAL_FILES:
 
 # Verify canonical workflow cron offsets (Africa/Cairo = UTC+3 per ZoneInfo tzdata).
 # 07:30 Cairo = 04:30 UTC; market 10:00-14:30 Cairo = 07:00-11:30 UTC.
-_MORNING_WF = BASE / ".github" / "workflows" / "morning_email.yml"
-if _MORNING_WF.exists():
-    _mt = _MORNING_WF.read_text()
-    if "30 5 * * 0-4" in _mt:
-        failures.append("FAIL: morning_email.yml still uses 05:30 UTC (should be 04:30 UTC for 07:30 Cairo/UTC+3)")
 _MARKET_WF = BASE / ".github" / "workflows" / "market_notifications.yml"
 if _MARKET_WF.exists():
     _mnt = _MARKET_WF.read_text()

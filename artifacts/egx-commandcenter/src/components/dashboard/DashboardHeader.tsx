@@ -45,7 +45,17 @@ export default function DashboardHeader() {
 
   const lastScanTs = snapshot?.last_scan_ts ? formatCairoDateTime(snapshot.last_scan_ts) : '—';
   const generatedAt = snapshot?.generated_at ? formatCairoDateTime(snapshot.generated_at) : '—';
-  const dataAsOf = snapshot?.price_data_as_of ?? '—';
+  // The prices behind the valuations are the price panel's, not the scan's.
+  // price_data_as_of is the scanner's CSV close date, which on a session that
+  // has not closed yet is a stamped date with no close behind it: the header
+  // said 13 December while every fair value was computed on 09 December, and
+  // the reader believes the header. This field carries the session the numbers
+  // are computed on; the scan and build stamps stay in their own fields.
+  const panelSession = snapshot?.valuation_panel?.panel_last_session ?? null;
+  const dataAsOf = panelSession ?? snapshot?.price_data_as_of ?? '—';
+  const dataAsOfTitle = panelSession
+    ? 'The price session the valuations are computed on'
+    : 'Latest price date in the scanner data';
 
   return (
     <header
@@ -166,7 +176,11 @@ export default function DashboardHeader() {
           <span className="font-mono" style={{ fontSize: '10px', color: '#8b8fa8', whiteSpace: 'nowrap' }}>
             Generated&nbsp;<b style={{ color: '#d0d4e8' }}>{generatedAt} Cairo</b>
           </span>
-          <span className="font-mono" style={{ fontSize: '10px', color: '#8b8fa8', whiteSpace: 'nowrap' }}>
+          <span
+            className="font-mono"
+            title={dataAsOfTitle}
+            style={{ fontSize: '10px', color: '#8b8fa8', whiteSpace: 'nowrap' }}
+          >
             Data As Of&nbsp;<b style={{ color: '#d0d4e8' }}>{dataAsOf}</b>
           </span>
         </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'wouter';
 import DashboardHeader from '@/components/dashboard/DashboardHeader';
 import StatsBar from '@/components/dashboard/StatsBar';
+import ValuationStalenessNote from '@/components/dashboard/ValuationStalenessNote';
 import BuySignalCard from '@/components/dashboard/BuySignalCard';
 import PortfolioSignalsSection from '@/components/dashboard/PortfolioSignalsSection';
 import NearEntrySection from '@/components/dashboard/NearEntrySection';
@@ -23,6 +24,8 @@ export default function DashboardPage() {
       <main className="px-4 md:px-6 xl:px-10 pb-10" style={{ paddingTop: '88px' }}>
         <div className="flex flex-col gap-4 max-w-[1680px] mx-auto">
           <StatsBar />
+
+          <ValuationStalenessNote />
 
           <BuySignalCard />
 

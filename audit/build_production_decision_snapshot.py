@@ -4,7 +4,7 @@ Build Production Decision Snapshot — Phase 1 Constitutional Hardening.
 After every scan builds ONE immutable record of the constitutional decision for every ticker.
 production_decision_snapshot.json is the single production truth used by all downstream validators.
 
-Called by: full_production_scan.yml and morning_email.yml after presentation_snapshot is built.
+Called by: full_production_scan.yml and external_dispatch.yml after presentation_snapshot is built.
 Consumed by: assert_cross_layer_consistency.py and run_consistency_report.py.
 
 Phase 1 Enhancement — Decision Provenance:

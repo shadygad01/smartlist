@@ -237,6 +237,67 @@ def freshness(doc: dict | None, expected_session: str | None) -> str:
     return FRESH_OK if session >= expected_session else FRESH_STALE
 
 
+def held_not_signalled(doc: dict | None, expected_session: str | None,
+                       held=None) -> list[dict]:
+    """Held names the pass looked at and did not put in the signal list.
+
+    A holding that was judged and did not clear the chain is not the same thing
+    as a holding nobody looked at, and both differ from a name that was never
+    fetched. Leaving the first two out of the message and the page makes them
+    look like the third: on 2026-12-13 CSAG was held, judged (R2 35.06 against
+    60) and simply absent from both blocks, while the run log said "outside it:
+    CSAG, IRON, PHAR" next to marks for the other two.
+
+    `held` narrows the answer to the names actually held; without it the
+    document's own rows are taken as held, which is true of the artifact the
+    pipeline writes but not of a document handed in by a test.
+    """
+    if not doc:
+        return []
+    from constitutional_gate import CONST_R2_MIN, CONST_SCORE_MIN
+
+    def _bare(t) -> str:
+        return str(t or "").replace(".CA", "")
+
+    wanted = {_bare(t) for t in held} if held is not None else None
+
+    def _kept(ticker) -> bool:
+        # held arrives as bare symbols from holdings.py while the artifact rows
+        # carry .CA; comparing either form to the other silently drops the row
+        # this function exists to keep.
+        return wanted is None or _bare(ticker) in wanted
+
+    out: list[dict] = []
+    for row in doc.get("rows", []):
+        if not _kept(row.get("ticker")):
+            continue
+        ep = float(row.get("constitutional_entry_price") or 0)
+        cp = float(row.get("current_price") or 0)
+        r2 = float(row.get("candidate_r2") or 0)
+        sc = float(row.get("expected_reward_score") or 0)
+        if ep > 0 and cp > 0 and r2 >= CONST_R2_MIN and sc >= CONST_SCORE_MIN and cp <= ep:
+            continue
+        out.append({
+            "ticker": row.get("ticker"),
+            "current_price": row.get("current_price"),
+            "candidate_r2": row.get("candidate_r2"),
+            "expected_reward_score": row.get("expected_reward_score"),
+            "reason": "below_gate",
+            "unmonitored": False,
+        })
+    for row in doc.get("unmonitored", []):
+        if not _kept(row.get("ticker")):
+            continue
+        out.append({
+            "ticker": row.get("ticker"),
+            "current_price": None,
+            "reason": row.get("reason") or "unmonitored",
+            "detail": row.get("detail") or "",
+            "unmonitored": True,
+        })
+    return out
+
+
 def entries_for_brief(doc: dict | None, expected_session: str | None) -> list[dict]:
     """Rows that pass the same gate the universe names pass, or [] when unusable."""
     if freshness(doc, expected_session) != FRESH_OK:

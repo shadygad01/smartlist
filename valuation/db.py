@@ -797,6 +797,20 @@ def save_valuation_assumptions(
     )
 
 
+def _dict_rows(conn: sqlite3.Connection, sql: str, params: tuple = ()) -> list[dict]:
+    """Rows as dicts whatever the caller's row_factory is.
+
+    The scheduler opens the database with a plain sqlite3.connect(), so
+    fetchall() hands back tuples and r["ticker"] raises TypeError; a test
+    fixture that sets sqlite3.Row hides that. Reading through the cursor's own
+    description keeps this correct either way without touching the caller's
+    connection, which later code shares.
+    """
+    cur = conn.execute(sql, params)
+    cols = [d[0] for d in cur.description]
+    return [dict(zip(cols, row)) for row in cur.fetchall()]
+
+
 def record_assumptions_from_run(
     conn: sqlite3.Connection,
     valuation_date: str,
@@ -820,26 +834,30 @@ def record_assumptions_from_run(
     name that could not be valued must not leave a plausible figure behind.
     """
     used = {
-        r["ticker"]: dict(r)
-        for r in conn.execute(
+        r["ticker"]: r
+        for r in _dict_rows(
+            conn,
             "SELECT ticker, beta, ke, wacc, terminal_growth FROM valuation_models"
             " WHERE valuation_date=?",
             (valuation_date,),
-        ).fetchall()
+        )
     }
     withheld = {
         r["ticker"]: (r["reason"] or "")
-        for r in conn.execute(
+        for r in _dict_rows(
+            conn,
             "SELECT ticker, reason FROM valuation_model_status"
             " WHERE model='withheld' AND valuation_date=?",
             (valuation_date,),
-        ).fetchall()
+        )
     }
     existing = {
-        r["ticker"]: dict(r)
-        for r in conn.execute(
-            "SELECT ticker, risk_free_rate, equity_risk_premium, tax_rate FROM valuation_assumptions"
-        ).fetchall()
+        r["ticker"]: r
+        for r in _dict_rows(
+            conn,
+            "SELECT ticker, risk_free_rate, equity_risk_premium, tax_rate"
+            " FROM valuation_assumptions",
+        )
     }
 
     # The macro inputs are the one part of this table the engine does read, so a

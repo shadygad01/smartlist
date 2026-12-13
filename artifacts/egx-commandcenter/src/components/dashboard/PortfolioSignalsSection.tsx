@@ -14,8 +14,9 @@ export default function PortfolioSignalsSection() {
   const { snapshot } = useSnapshot();
   const rows = snapshot?.portfolio_signals ?? [];
   const note = snapshot?.portfolio_signals_note ?? '';
+  const notSignalled = snapshot?.portfolio_not_signalled ?? [];
 
-  if (rows.length === 0 && !note) return null;
+  if (rows.length === 0 && !note && notSignalled.length === 0) return null;
 
   return (
     <div
@@ -38,6 +39,7 @@ export default function PortfolioSignalsSection() {
         </div>
         <span className="font-mono" style={{ fontSize: '10px', color: 'var(--muted-foreground)' }}>
           {rows.length > 0 ? `${rows.length} ${rows.length === 1 ? 'signal' : 'signals'}` : 'no signals'}
+          {notSignalled.length > 0 ? ` · ${notSignalled.length} held, not signalled` : ''}
         </span>
       </div>
 
@@ -66,6 +68,50 @@ export default function PortfolioSignalsSection() {
               </span>
               <span className="font-mono tabular-nums ml-auto" style={{ fontSize: '11px', color: 'var(--muted-foreground)' }}>
                 R2 {Number(r.candidate_r2 || 0).toFixed(1)} &middot; score {Number(r.expected_reward_score || 0).toFixed(1)}
+              </span>
+            </div>
+          );
+        })}
+
+        {notSignalled.map((r) => {
+          const price = r.current_price == null ? null : Number(r.current_price);
+          const reason =
+            r.unmonitored
+              ? `${r.reason}${r.detail ? `: ${r.detail}` : ''}`
+              : `R2 ${Number(r.candidate_r2 || 0).toFixed(1)} of 60, score ${Number(
+                  r.expected_reward_score || 0,
+                ).toFixed(1)} of 35`;
+          return (
+            <div
+              key={`ns-${r.ticker}`}
+              title={reason}
+              className="flex items-center gap-3 flex-wrap rounded-lg px-3 py-2"
+              style={{ backgroundColor: 'rgba(255,255,255,0.02)', border: '1px dashed var(--border-subtle)' }}
+            >
+              <span className="font-mono font-bold" style={{ fontSize: '13px', color: 'var(--muted-foreground)', width: '86px' }}>
+                {r.ticker.replace('.CA', '')}
+              </span>
+              <span
+                className="font-mono font-bold px-1.5 py-0.5 rounded"
+                style={{ fontSize: '9px', color: 'var(--muted-foreground)', backgroundColor: 'rgba(255,255,255,0.04)' }}
+              >
+                HELD
+              </span>
+              <span className="font-mono tabular-nums" style={{ fontSize: '11px', color: 'var(--muted-foreground)' }}>
+                {price != null ? `price ${price.toFixed(2)}` : ''}
+              </span>
+              <span
+                dir="rtl"
+                className="font-mono"
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--muted-foreground)',
+                  whiteSpace: 'nowrap',
+                  flex: '1 0 100%',
+                }}
+              >
+                من أسهمك، مش داخل الإشارات
+                {r.candidate_r2 != null ? `: R² ${Number(r.candidate_r2).toFixed(0)} من 60` : ''}
               </span>
             </div>
           );

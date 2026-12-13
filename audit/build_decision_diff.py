@@ -8,7 +8,7 @@ decision_diff.json explaining every BUY/RE-ACCUM addition, removal, or change.
 Constitutional rule: NO silent disappearance.
 Every transition must carry a reason derived from the gate rule evaluation.
 
-Called by: full_production_scan.yml and morning_email.yml after
+Called by: full_production_scan.yml and external_dispatch.yml after
            build_production_decision_snapshot.py runs.
 
 Writes: decision_diff.json

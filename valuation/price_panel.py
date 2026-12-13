@@ -30,6 +30,10 @@ _BASE = Path(__file__).resolve().parent.parent
 
 CAIRO = ZoneInfo("Africa/Cairo")
 PANEL_PATH = Path(__file__).resolve().parent.parent / "egypt_stocks_5yr_data_updated.csv"
+# What the panel step found, read by the snapshot, the brief and the workflow
+# gate. It is an artifact on purpose: the run stays green enough to value and
+# a later step fails it, so a missing session costs a red run, not the numbers.
+STATUS_PATH = Path(__file__).resolve().parent.parent / "valuation_panel_status.json"
 
 PANEL_YEARS = 2
 OHLCV = ("Close", "High", "Low", "Open", "Volume")
@@ -305,70 +309,171 @@ def market_closed_today(path: Path | None = None) -> bool:
     return "CLOSED" in status or "HOLIDAY" in status or status.startswith("PRE")
 
 
-def gap_is_tolerable(last_date: str | None, expected: date, closed: bool) -> bool:
-    """A one-session gap on a closed-market day is a holiday, not a fault."""
+def missing_sessions(last: date, expected: date, holidays=()) -> list[str]:
+    """Every trading session the panel should carry and does not.
+
+    The exchange calendar decides what is missing: Friday and Saturday never
+    have a session, so they are not gaps, and one missing trading day is one
+    session too many. `holidays` carries dates the pipeline has positive
+    evidence are closed (the snapshot's market_status says HOLIDAY); the
+    calendar itself knows nothing about public holidays and says so.
+    """
     from time_authority import is_trading_day
 
-    if not closed or not last_date:
+    skip = {str(h)[:10] for h in holidays or ()}
+    out: list[str] = []
+    cur = last + timedelta(days=1)
+    while cur <= expected:
+        iso = cur.isoformat()
+        if is_trading_day(cur) and iso not in skip:
+            out.append(iso)
+        cur += timedelta(days=1)
+    return out
+
+
+def gap_is_tolerable(last_date: str | None, expected: date, closed: bool = False,
+                     holidays=()) -> bool:
+    """True only when no trading session is missing before the expectation.
+
+    The old rule excused a one-session gap whenever the market was reported
+    closed, and "closed" includes the pre-open morning this step runs at, so a
+    genuinely missing Thursday passed as a holiday and the run stayed green.
+    A Friday or a Saturday is not missing because the calendar has no session
+    then; a trading day is missing whatever the clock says.
+    """
+    if not last_date:
         return False
     try:
-        cur = date.fromisoformat(str(last_date)[:10]) + timedelta(days=1)
+        last = date.fromisoformat(str(last_date)[:10])
     except Exception:
         return False
-    sessions = 0
-    while cur <= expected:
-        if is_trading_day(cur):
-            sessions += 1
-        cur += timedelta(days=1)
-    return sessions <= 1
+    return not missing_sessions(last, expected, holidays)
 
 
-def _panel_age_days(path: Path = PANEL_PATH):
-    from valuation.cost_of_capital import MAX_PANEL_AGE_DAYS, panel_last_date
+def holiday_dates(path: Path | None = None) -> list[str]:
+    """Dates the pipeline has positive evidence the exchange was shut.
 
-    last = panel_last_date(str(path)) if path.exists() else None
-    if not last:
-        return None, MAX_PANEL_AGE_DAYS
-    return (date.today() - last).days, MAX_PANEL_AGE_DAYS
+    time_authority is calendar-only by design, so the only holiday signal in the
+    pipeline is the snapshot's market_status. A HOLIDAY there names its own
+    market_date; nothing else is treated as a holiday.
+    """
+    p = Path(path) if path is not None else _BASE / "presentation_snapshot.json"
+    try:
+        snap = json.loads(p.read_text())
+    except Exception:
+        return []
+    status = str(snap.get("market_status") or "").upper()
+    day = str(snap.get("market_date") or snap.get("price_data_as_of") or "")[:10]
+    if "HOLIDAY" in status and day:
+        return [day]
+    return []
+
+
+def build_status(last_iso, expected: date, source: str = "fresh", reason: str = "",
+                 holidays=()) -> dict:
+    """The panel step's verdict, in the shape the snapshot, brief and gate read."""
+    last = str(last_iso)[:10] if last_iso else None
+    missing: list[str] = []
+    if last:
+        try:
+            missing = missing_sessions(date.fromisoformat(last), expected, holidays)
+        except Exception:
+            missing = [expected.isoformat()]
+    else:
+        missing = [expected.isoformat()]
+    return {
+        "panel_last_session": last,
+        "expected_session": expected.isoformat(),
+        "missing_sessions": missing,
+        "behind": bool(missing),
+        "source": source,
+        "reason": reason or "",
+        "checked_at": datetime.now(CAIRO).isoformat(),
+    }
+
+
+def write_status(status: dict, path: Path | None = None) -> Path:
+    target = Path(path) if path is not None else STATUS_PATH
+    target.write_text(json.dumps(status, indent=2, sort_keys=True) + "\n")
+    return target
+
+
+def load_status(path: Path | None = None) -> dict:
+    """The last panel verdict, or {} when the step has not run."""
+    target = Path(path) if path is not None else STATUS_PATH
+    try:
+        return json.loads(target.read_text())
+    except Exception:
+        return {}
 
 
 def main(argv=None) -> int:
-    """Refresh the panel; keep the old one only if it still passes the age gate."""
+    """Refresh the panel, then state whether it reaches the last closed session.
+
+    A panel that is behind does not stop the run: the engine values on the
+    panel it has, the gap is written into valuation_panel_status.json for the
+    snapshot and the brief, and the workflow's gate step fails the run after
+    the data is persisted. Dying here would leave him with no numbers at all,
+    and staying green while a session is missing is what let a Thursday vanish.
+    Exit 1 is kept for the one case where there is nothing to value at all.
+    """
     from config.scanner_config import STOCKS
 
     tickers = [t if "." in t else f"{t}.CA" for t in STOCKS]
     expected = expected_last_session()
+    holidays = holiday_dates()
+    source, refresh_error, last_iso = "fresh", "", None
     try:
         summary = refresh_panel(tickers)
+        last_iso = summary["last_date"]
+        if summary["excluded"]:
+            for ticker, reason in summary["excluded"].items():
+                print(f"[PricePanel] beta falls back to the group median for {ticker}: {reason}")
     except PanelFetchError as exc:
-        age, limit = _panel_age_days()
-        covers, why = panel_covers(PANEL_PATH, expected)
-        if age is None or age > limit or not covers:
-            print(f"[PricePanel] FATAL refresh failed and no panel covers {expected}: {exc} ({why})")
-            return 1
+        from valuation.cost_of_capital import panel_last_date
+
+        source, refresh_error = "existing", str(exc)
+        last_iso = panel_last_date(str(PANEL_PATH))[0] if PANEL_PATH.exists() else None
+
+    status = build_status(last_iso, expected, source=source, reason=refresh_error,
+                          holidays=holidays)
+    write_status(status)
+
+    if refresh_error:
         print(
-            f"[PricePanel] refresh failed, keeping the existing panel "
-            f"({age} days old, age gate {limit}; {why}): {exc}"
+            f"[PricePanel] refresh failed, keeping the existing panel ending "
+            f"{status['panel_last_session']}: {refresh_error}"
+        )
+    if not status["panel_last_session"]:
+        print(f"[PricePanel] FATAL no usable panel and the refresh failed: {refresh_error}")
+        return 1
+    if status["behind"]:
+        print(
+            f"[PricePanel] BEHIND the panel ends {status['panel_last_session']} and "
+            f"{len(status['missing_sessions'])} session(s) are missing "
+            f"({', '.join(status['missing_sessions'])}) against the expected "
+            f"{status['expected_session']}. Valuing on the panel it has; the run "
+            f"fails after persist and the gap is written into the snapshot and the brief."
         )
         return 0
-    if str(summary["last_date"] or "") < expected.isoformat():
-        if gap_is_tolerable(summary["last_date"], expected, market_closed_today()):
-            print(
-                f"[PricePanel] WARNING the fresh panel ends {summary['last_date']} and the "
-                f"market is closed today: treating the gap to {expected} as a holiday, "
-                f"not a missing session"
-            )
-            return 0
-        print(
-            f"[PricePanel] FATAL the fresh panel ends {summary['last_date']} "
-            f"while the {expected} session has closed and belongs in it"
-        )
-        return 1
-    if summary["excluded"]:
-        for ticker, reason in summary["excluded"].items():
-            print(f"[PricePanel] beta falls back to the group median for {ticker}: {reason}")
+    print(
+        f"[PricePanel] CURRENT the panel ends {status['panel_last_session']}, "
+        f"the expected session {status['expected_session']}"
+    )
     return 0
 
 
 if __name__ == "__main__":  # pragma: no cover
-    raise SystemExit(main())
+    import traceback
+
+    try:
+        raise SystemExit(main())
+    except SystemExit:
+        raise
+    except BaseException as _exc:      # noqa: BLE001 - the point is to log it
+        # Same reason as the scheduler: the workflow pipes stdout, so a
+        # traceback on stderr lands mid-log and the tail looks clean.
+        print(f"[PricePanel] FATAL {type(_exc).__name__}: {_exc}", flush=True)
+        traceback.print_exc(file=sys.stdout)
+        sys.stdout.flush()
+        raise SystemExit(1)

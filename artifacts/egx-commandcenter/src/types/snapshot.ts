@@ -151,6 +151,16 @@ export interface MPIBehavior {
   avg_holding_days: number;
 }
 
+export interface ValuationPanelStatus {
+  panel_last_session: string | null;
+  expected_session: string;
+  missing_sessions: string[];
+  behind: boolean;
+  source?: string;
+  reason?: string;
+  checked_at?: string;
+}
+
 export interface ValuationCard {
   ticker: string;
   valuation_date: string;
@@ -192,6 +202,16 @@ export interface EventTimelineEngine {
   error?: string;
 }
 
+export interface HeldNotSignalled {
+  ticker: string;
+  current_price: number | null;
+  reason: string;
+  candidate_r2?: number | null;
+  expected_reward_score?: number | null;
+  detail?: string;
+  unmonitored?: boolean;
+}
+
 export interface PortfolioSignal {
   ticker: string;
   current_price: number;
@@ -227,10 +247,18 @@ export interface ProductionSnapshot {
   // brief cannot disagree about whether the pass ran.
   portfolio_signals?: PortfolioSignal[];
   portfolio_signals_note?: string;
+  // Held names the pass looked at and did not signal, with the reason. A
+  // holding that fails the chain is still his holding; silence reads as "not
+  // yours" and that is the state this field exists to end.
+  portfolio_not_signalled?: HeldNotSignalled[];
   new_events_today: TimelineEvent[];
   stock_dna: Record<string, StockDNA>;
   mpi_behavior: Record<string, MPIBehavior>;
   valuation: Record<string, ValuationCard>;
+  // The price panel the fair values were computed on. A panel that stops before
+  // the last closed session must say so on the page, in the same words the
+  // brief uses: a number that reads as current when it is not is the failure.
+  valuation_panel?: ValuationPanelStatus;
   statistics: Statistics;
   health_stars: string;
   health_label: string;

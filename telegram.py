@@ -260,6 +260,52 @@ _NOTE_MIN_MOVE_PCT = 1.0
 _NOTE_MAX_NAMES    = 3
 
 
+def _held_not_signalled_line(row: dict) -> str:
+    """One line for a holding the pass looked at and did not put in the signals.
+
+    Not an exclusion and not an error: it was judged, it did not qualify, and
+    saying so is the difference between "we looked at it" and "we forgot you
+    own it". Wording is the user's: مش داخل الإشارات, then the numbers.
+    """
+    ticker = _ticker(row.get("ticker") or "")
+    if row.get("unmonitored"):
+        return f"• {ticker} — من أسهمك، مش متغطي: {row.get('reason') or '?'}"
+    price = row.get("current_price")
+    price_txt = f"{float(price):.2f}" if price is not None else "?"
+    r2 = row.get("candidate_r2")
+    if r2 is not None:
+        from constitutional_gate import CONST_R2_MIN
+        return (
+            f"• {ticker} {price_txt} — من أسهمك، مش داخل الإشارات: "
+            f"R² {float(r2):.0f} من {int(CONST_R2_MIN)}"
+        )
+    return f"• {ticker} {price_txt} — من أسهمك، مش داخل الإشارات"
+
+
+def _valuation_panel_line(status_path=None) -> str:
+    """One Arabic line when the valuation prices stop before the last session.
+
+    The fair values in this message are computed on the price panel. A panel
+    that is a session behind must say so in the message itself: a number
+    presented as current when it is not is exactly the failure this line exists
+    to prevent, and silence reads the same as "current".
+    """
+    try:
+        from valuation.price_panel import load_status
+        status = load_status(status_path) if status_path else load_status()
+    except Exception:
+        return ""
+    if not isinstance(status, dict) or not status.get("behind"):
+        return ""
+    last = status.get("panel_last_session") or "?"
+    missing = status.get("missing_sessions") or []
+    n = len(missing)
+    return (
+        f"التقييم مبني على أسعار {last}، ناقص {n} جلسة "
+        f"({missing[0] if missing else '?'}) — مش آخر جلسة"
+    )
+
+
 def _valuation_note_line(db_path=None) -> str:
     """One Arabic line naming the biggest fair-value moves since the last run.
 
@@ -413,20 +459,6 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
     holdings_missing = False
     try:
         held = {_ticker(t) for t in _load_holdings()}
-        # Coverage belongs in the run log, not in the message: a held name the
-        # universe does not carry can never be marked, valued or withheld, and
-        # that gap must be visible to us without padding what he reads.
-        try:
-            from config.scanner_config import get_constitutional_universe as _universe
-            covered = {_ticker(t) for t in _universe()}
-            outside = sorted(held - covered)
-            print(
-                f"[telegram] holdings coverage: {len(held) - len(outside)} of "
-                f"{len(held)} of his book is in the universe"
-                + (f"; outside it: {', '.join(outside)}" if outside else "")
-            )
-        except Exception as exc:
-            print(f"[telegram] holdings coverage unknown: {exc}")
     except Exception as exc:                     # no book: no marks, and say so
         held = set()
         holdings_missing = True
@@ -440,6 +472,7 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
     # to the reader and only one of them is true.
     portfolio_note = ""
     portfolio_entries: list[dict] = []
+    portfolio_excluded: list[dict] = []
     try:
         import portfolio_signals as _psig
         from valuation.price_panel import expected_last_session as _expected_session
@@ -448,6 +481,7 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
         state = _psig.freshness(doc, expected_session)
         if state == _psig.FRESH_OK:
             portfolio_entries = _psig.entries_for_brief(doc, expected_session)
+            portfolio_excluded = _psig.held_not_signalled(doc, expected_session, held=held)
         elif state == _psig.FRESH_STALE:
             got = (doc or {}).get("session") or "?"
             portfolio_note = f"أسهمك بره التغطية: الباص على جلسة {got}، مش الجلسة الأخيرة"
@@ -468,6 +502,11 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
         lines.append(note)
         lines.append("")
 
+    panel_note = _valuation_panel_line()
+    if panel_note:
+        lines.append(panel_note)
+        lines.append("")
+
     # ── 1. Entry signals ──────────────────────────────────────────────────────
     lines.append(f"*أسهم أعطت إشارة دخول ({len(eligible) + len(portfolio_entries)})*")
     if eligible or portfolio_entries:
@@ -479,6 +518,31 @@ def build_morning_brief(snap: PresentationSnapshot, date_str: str) -> str:
         lines.append("مفيش سهم أعطى إشارة دخول النهاردة")
     if portfolio_note:
         lines.append(portfolio_note)
+    for row in portfolio_excluded:
+        lines.append(_held_not_signalled_line(row))
+
+    # Coverage belongs in the run log, not in the message, and it has to be
+    # computed after the blocks above: a name with a row of its own is
+    # accounted for even when that row says it did not qualify, and only a name
+    # with no row anywhere is unaccounted. Printing it before those blocks is
+    # what let "outside it: CSAG, IRON, PHAR" sit beside marks for two of the
+    # three and read as if the third had simply been forgotten.
+    try:
+        from config.scanner_config import get_constitutional_universe as _universe
+        covered = {_ticker(t) for t in _universe()}
+        outside = sorted(held - covered)
+        shown = {_ticker(r.get("ticker") or "") for r in portfolio_entries}
+        shown |= {_ticker(r.get("ticker") or "") for r in portfolio_excluded}
+        unaccounted = sorted(t for t in outside if _ticker(t) not in shown)
+        print(
+            f"[telegram] holdings coverage: {len(held) - len(outside)} of "
+            f"{len(held)} of his book is in the universe"
+            + (f"; outside it: {', '.join(outside)}" if outside else "")
+            + (f"; unaccounted (no row anywhere): {', '.join(unaccounted)}" if unaccounted
+               else "; every held name has a row")
+        )
+    except Exception as exc:
+        print(f"[telegram] holdings coverage unknown: {exc}")
     lines.append("")
 
     # ── 2. Waiting ────────────────────────────────────────────────────────────

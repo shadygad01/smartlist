@@ -82,7 +82,6 @@ def test_workflow_exits_nonzero_when_email_fails():
     from pathlib import Path
 
     root = Path(__file__).resolve().parent.parent
-    for rel in (".github/workflows/morning_email.yml",
-                ".github/workflows/external_dispatch.yml"):
+    for rel in (".github/workflows/external_dispatch.yml",):
         text = (root / rel).read_text(encoding="utf-8")
         assert "sys.exit(0)" not in text, f"{rel} still swallows failures"

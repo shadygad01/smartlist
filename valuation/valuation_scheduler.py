@@ -607,12 +607,51 @@ def run_all(tickers: list[str] | None = None, delay_s: float = 2.0) -> dict:
     return summary
 
 
+def _report_fatal(exc: BaseException) -> None:
+    """Print an uncaught failure as the last lines of the log, on stdout.
+
+    stdout is block-buffered when the workflow pipes it while stderr is not, so
+    a traceback lands in the middle of the log and the tail reads like a clean
+    run: run #37 died at the assumptions write and the visible end of the step
+    was a normal ticker line. Printing the type, the message, the failing file
+    and line, then the traceback, to stdout and flushing puts it where the next
+    reader looks.
+    """
+    import traceback
+
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_next is not None:
+        tb = tb.tb_next
+    where = ""
+    if tb is not None:
+        where = (
+            f" at {tb.tb_frame.f_code.co_filename}:{tb.tb_lineno}"
+            f" in {tb.tb_frame.f_code.co_name}"
+        )
+    print(f"[Scheduler] FATAL {type(exc).__name__}: {exc}{where}", flush=True)
+    traceback.print_exception(type(exc), exc, exc.__traceback__, file=sys.stdout)
+    try:
+        sys.stdout.flush()
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(line_buffering=True)
+    except Exception:
+        pass
     args = sys.argv[1:]
-    if "--init-db" in args:
-        init_database()
-    elif args:
-        tickers_arg = [a for a in args if not a.startswith("--")]
-        run_all(tickers_arg)
-    else:
-        run_all()
+    try:
+        if "--init-db" in args:
+            init_database()
+        elif args:
+            tickers_arg = [a for a in args if not a.startswith("--")]
+            run_all(tickers_arg)
+        else:
+            run_all()
+    except SystemExit:
+        raise
+    except BaseException as _exc:      # noqa: BLE001 - the point is to log it
+        _report_fatal(_exc)
+        raise SystemExit(1)

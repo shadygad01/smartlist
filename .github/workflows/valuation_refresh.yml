@@ -69,6 +69,7 @@ jobs:
       - name: Run IVE valuation scheduler
         env:
           TICKERS: ${{ github.event.inputs.tickers }}
+          PYTHONUNBUFFERED: "1"
         run: |
           # Both paths go through run_all. It collects the peer statements and
           # prices before valuing anything, which is what makes a sector median
@@ -123,6 +124,33 @@ jobs:
             echo "::error::the data branch holds a panel ending $persisted while this run computed on $computed"
             exit 1
           fi
+
+      - name: Fail the run when the price panel is behind
+        run: |
+          # The panel step values on whatever panel it has and records the gap,
+          # so the numbers land and the run is still red. This is the red: it
+          # runs after persist on purpose. One missing trading session fails it;
+          # a Friday or a Saturday is not missing, the exchange calendar decides.
+          python3 - <<'PYEOF'
+          import json, sys
+          from pathlib import Path
+          p = Path("valuation_panel_status.json")
+          if not p.exists():
+              print("[PanelGate] FAIL no valuation_panel_status.json: the panel step did not report")
+              sys.exit(1)
+          s = json.loads(p.read_text())
+          if s.get("behind"):
+              print(
+                  f"[PanelGate] FAIL the price panel ends {s.get('panel_last_session')}; "
+                  f"missing session(s) {', '.join(s.get('missing_sessions') or [])} "
+                  f"against the expected {s.get('expected_session')}"
+              )
+              sys.exit(1)
+          print(
+              f"[PanelGate] OK the price panel ends {s.get('panel_last_session')}, "
+              f"the expected session {s.get('expected_session')}"
+          )
+          PYEOF
 
       - name: Trigger dashboard rebuild with fresh valuation data
         uses: peter-evans/repository-dispatch@v3

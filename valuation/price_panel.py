@@ -253,14 +253,6 @@ def refresh_panel(tickers, years: int = PANEL_YEARS, path: Path = PANEL_PATH,
     return summary
 
 
-if __name__ == "__main__":
-    from config.scanner_config import STOCKS
-
-    names = [s if "." in s else f"{s}.CA" for s in STOCKS]
-    refresh_panel(names)
-    sys.exit(0)
-
-
 def expected_last_session(now: datetime | None = None) -> date:
     """The most recent EGX session whose close has already passed.
 

@@ -69,6 +69,37 @@ class TestTheRecord:
         assert "only_one_model" in row["status_detail"]
         assert row["beta"] is None and row["wacc"] is None
 
+    def test_it_works_on_the_plain_connection_the_scheduler_opens(self, tmp_path, monkeypatch):
+        """Run #37 died here: r["ticker"] on a tuple row.
+
+        The fixture above sets row_factory = sqlite3.Row, which is not how the
+        scheduler opens the database, so the dict-style read passed the suite
+        and raised TypeError in production on 2026-12-13. This test uses a
+        plain connection on purpose and must keep passing.
+        """
+        monkeypatch.setattr(_db, "_DB", tmp_path / "valuation.db")
+        monkeypatch.setattr(_db, "_schema_initialized", False, raising=False)
+        _db.init_db()
+        conn = sqlite3.connect(str(tmp_path / "valuation.db"))   # no row_factory
+        try:
+            _model(conn, "ABUK.CA", "2026-12-13", 0.694, 0.2486, 0.2486)
+            _withheld(conn, "EAST.CA", "2026-12-13", "withheld|only_one_model|one model applies")
+            conn.commit()
+            recorded = _db.record_assumptions_from_run(conn, "2026-12-13", ["ABUK.CA", "EAST.CA"])
+            conn.commit()
+            assert recorded == 2
+            rows = {
+                r[0]: r for r in conn.execute(
+                    "SELECT ticker, beta, status, status_detail FROM valuation_assumptions"
+                ).fetchall()
+            }
+            assert rows["ABUK.CA"][2] == "valued"
+            assert rows["ABUK.CA"][1] == 0.694
+            assert rows["EAST.CA"][2] == "withheld"
+            assert "only_one_model" in rows["EAST.CA"][3]
+        finally:
+            conn.close()
+
     def test_a_name_that_did_not_run_is_recorded_as_such(self, vdb):
         _db.record_assumptions_from_run(vdb, "2026-12-10", ["IRON.CA"])
         row = dict(vdb.execute("SELECT * FROM valuation_assumptions WHERE ticker='IRON.CA'").fetchone())

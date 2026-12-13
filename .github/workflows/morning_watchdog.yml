@@ -56,71 +56,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ATTEMPT_INPUT: ${{ github.event.inputs.attempt }}
         run: |
-          python - <<'PYEOF'
-          import datetime, json, os, sqlite3, sys, urllib.request
-          from zoneinfo import ZoneInfo
-
-          sys.path.insert(0, '.')
-          from notifications.morning_watchdog import DISPATCH, decide
-
-          cairo = ZoneInfo('Africa/Cairo')
-          now = datetime.datetime.now(cairo)
-          date_str = now.date().isoformat()
-
-          attempt_in = (os.environ.get('ATTEMPT_INPUT') or '').strip()
-          if attempt_in.isdigit():
-              attempt = int(attempt_in)
-          else:
-              # A scheduled fire: before 09:00 Cairo is the first attempt.
-              if now.hour not in (7, 8, 9, 10):
-                  print(f"::notice::outside the Cairo morning window ({now:%H:%M} local); nothing to do")
-                  sys.exit(0)
-              attempt = 1 if now.hour <= 8 else 2
-
-          # An unreadable table is not "nothing sent": it goes red and never
-          # dispatches, because acting on unknown is how a duplicate goes out.
-          from notifications.morning_guard import morning_status
-
-          db = 'notification_delivery.db'
-          if not os.path.exists(db):
-              print("::error::notification_delivery.db is not on the data branch")
-              status = 'unreadable'
-          else:
-              try:
-                  status = morning_status(date_str)
-              except Exception as exc:
-                  print(f"::error::could not read morning_delivery: {exc}")
-                  status = 'unreadable'
-
-          decision = decide(status, attempt, date_str)
-          print(f"[watchdog] state={decision.state} attempt={attempt}: {decision.message}")
-
-          if decision.action == 'ok':
-              sys.exit(0)
-
-          if decision.action != DISPATCH:
-              print(f"::error::{decision.message}")
-              sys.exit(1)
-
-          repo = os.environ['GITHUB_REPOSITORY']
-          token = os.environ['GH_TOKEN']
-          payload = json.dumps({
-              'ref': 'main',
-              'inputs': {'job_type': 'morning_report'},
-          }).encode()
-          req = urllib.request.Request(
-              f'https://api.github.com/repos/{repo}/actions/workflows/external_dispatch.yml/dispatches',
-              method='POST',
-              data=payload,
-              headers={'Authorization': f'Bearer {token}',
-                       'Accept': 'application/vnd.github+json',
-                       'User-Agent': 'morning-watchdog',
-                       'Content-Type': 'application/json'},
-          )
-          try:
-              with urllib.request.urlopen(req, timeout=25) as r:
-                  print(f"::notice::dispatched morning_report for {date_str} (HTTP {r.status})")
-          except Exception as exc:
-              print(f"::error::dispatch failed for {date_str}: {exc}")
-              sys.exit(1)
-          PYEOF
+          # The logic lives in notifications/morning_watchdog.py so the
+          # external pinger can run the same decision when this cron does not
+          # fire: on 2026-12-13 it did not, and a watchdog nobody triggers
+          # watches nothing.
+          python -m notifications.morning_watchdog

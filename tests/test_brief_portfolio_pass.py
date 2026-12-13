@@ -62,12 +62,16 @@ class TestFreshPass:
         assert "IRON 24.43" in text
         assert "من أسهمك" in text.split("IRON 24.43")[1].split("\n")[0]
 
-    def test_a_name_that_fails_the_gate_stays_out(self, artifact, monkeypatch):
+    def test_a_name_that_fails_the_gate_stays_out_of_the_signals(self, artifact, monkeypatch):
+        # Out of the signal list, not out of the message: a holding that was
+        # judged and did not qualify now carries its own line with the number,
+        # because silence reads as "we forgot you own it" (2026-12-13, CSAG).
         artifact([_row("CSAG.CA", 36.66, 34.23, 37.87, 0.0)], "2026-12-10")
         monkeypatch.setattr("valuation.price_panel.expected_last_session",
                             lambda now=None: date(2026, 12, 10))
         text = telegram.build_morning_brief(_snap(), "2026-12-11")
-        assert "CSAG" not in text
+        assert "مش داخل الإشارات" in text
+        assert "R² 38 من 60" in text
         assert "الباص" not in text
 
 

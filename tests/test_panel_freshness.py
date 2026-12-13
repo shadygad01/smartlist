@@ -55,9 +55,14 @@ class TestHolidayIsNotAMissingSession:
     brief, which is the failure this module exists to prevent.
     """
 
-    def test_one_session_gap_on_a_closed_market_is_tolerated(self):
-        # Panel ends Wednesday; Thursday was a holiday, so the exchange is closed.
-        assert gap_is_tolerable("2026-12-09", date(2026, 12, 10), closed=True)
+    def test_one_session_gap_is_not_excused_by_a_closed_market(self):
+        # The 2026-12-13 failure: a pre-open morning reads as "closed" and the
+        # missing Thursday passed as a holiday. A trading day is missing.
+        assert not gap_is_tolerable("2026-12-09", date(2026, 12, 10), closed=True)
+
+    def test_a_holiday_named_by_the_snapshot_is_not_a_gap(self):
+        assert gap_is_tolerable("2026-12-09", date(2026, 12, 10), closed=True,
+                                holidays=["2026-12-10"])
 
     def test_one_session_gap_on_an_open_market_is_not_tolerated(self):
         assert not gap_is_tolerable("2026-12-09", date(2026, 12, 10), closed=False)

@@ -9,6 +9,9 @@ name: External Dispatch — High Availability Trigger
 #   market_scan       — run intra-day signal scan
 #   dashboard_refresh — rebuild presentation snapshot + dashboard
 #   operations_check  — run operations monitor startup check only
+#   watchdog          — run the morning delivery watchdog (same decide() the
+#                       scheduled watchdog workflow runs), so it survives a
+#                       GitHub cron that does not fire
 
 on:
   repository_dispatch:
@@ -17,12 +20,13 @@ on:
       - market_scan
       - dashboard_refresh
       - operations_check
+      - watchdog
       - ha_trigger           # generic HA trigger — dispatches from env
 
   workflow_dispatch:
     inputs:
       job_type:
-        description: 'Job to run: morning_report | market_scan | dashboard_refresh | operations_check'
+        description: 'Job to run: morning_report | market_scan | dashboard_refresh | operations_check | watchdog'
         required: false
         default: 'operations_check'
         type: choice
@@ -31,6 +35,7 @@ on:
           - market_scan
           - dashboard_refresh
           - operations_check
+          - watchdog
       force:
         description: 'Force execution even if already completed today'
         required: false
@@ -105,6 +110,7 @@ jobs:
           TELEGRAM_TOKEN:   ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PYTHONUNBUFFERED: "1"
+          GH_TOKEN:         ${{ secrets.GITHUB_TOKEN }}
           # For morning_report / market_scan dispatch_from_env needs these
           FORCE_DAILY: >-
             ${{ steps.job.outputs.job_type == 'morning_report' && 'True' || 'False' }}
@@ -120,6 +126,16 @@ jobs:
           print(f"[ExternalDispatch] job_type={job_type}")
 
           orch = ScanOrchestrator()
+
+          def _watchdog():
+              # Same function the scheduled watchdog runs. The Cairo-hour guard
+              # and the attempt-2 escalation are inside it, not copied here.
+              from notifications.morning_watchdog import run_watchdog
+              rc = run_watchdog()
+              if rc != 0:
+                  raise RuntimeError("morning watchdog reported a problem; see its lines above")
+              return True
+
           dispatch = {
               "morning_report":    orch.run_morning_report,
               "market_scan":       orch.run_market_scan,
@@ -128,6 +144,7 @@ jobs:
                   __import__('notifications.operations_monitor', fromlist=['OperationsMonitor'])
                   .OperationsMonitor().startup_check()
               ),
+              "watchdog":          _watchdog,
               "dispatch":          orch.dispatch_from_env,
           }
 
